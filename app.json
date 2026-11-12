@@ -27,12 +27,15 @@
       "package": "com.buraksayan.receiptiq",
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#008080"
+        "backgroundColor": "#FFFFFF"
       },
       "edgeToEdgeEnabled": true,
       "permissions": [
         "android.permission.CAMERA",
         "android.permission.READ_EXTERNAL_STORAGE"
+      ],
+      "blockedPermissions": [
+        "android.permission.RECORD_AUDIO"
       ]
     },
     "web": {
@@ -44,7 +47,9 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "ReceiptIQ fişlerinizi tarayabilmek için kameraya erişmesi gerekiyor."
+          "cameraPermission": "ReceiptIQ fişlerinizi tarayabilmek için kameraya erişmesi gerekiyor.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false
         }
       ],
       [
