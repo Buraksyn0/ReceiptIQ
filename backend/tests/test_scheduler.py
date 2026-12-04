@@ -57,3 +57,40 @@ async def test_process_all_recurring_creates_receipt_and_advances_date(
     # next_date ileri alınmış mı? (aylık -> yaklaşık 1 ay sonrasına gitmeli)
     await db_session.refresh(recurring)
     assert recurring.next_date > past_date
+
+
+async def test_keep_vector_store_alive_pings_and_logs_failure(monkeypatch, caplog):
+    results = [True, False]
+    calls = []
+
+    def fake_keep_alive():
+        calls.append(1)
+        return results.pop(0)
+
+    monkeypatch.setattr(scheduler.vector_store, "keep_alive", fake_keep_alive)
+
+    await scheduler.keep_vector_store_alive()
+    assert "keep-alive başarısız" not in caplog.text
+
+    await scheduler.keep_vector_store_alive()
+    assert "keep-alive başarısız" in caplog.text
+    assert len(calls) == 2
+
+
+def test_qdrant_keepalive_job_is_scheduled_daily(monkeypatch):
+    jobs = {}
+
+    class FakeScheduler:
+        def add_job(self, func, trigger, id, **kwargs):
+            jobs[id] = (func, str(trigger))
+
+        def start(self):
+            pass
+
+    monkeypatch.setattr(scheduler, "scheduler", FakeScheduler())
+    scheduler.start_scheduler()
+
+    func, trigger = jobs["qdrant_keepalive"]
+    assert func is scheduler.keep_vector_store_alive
+    assert trigger == "cron[hour='3', minute='0']"
+

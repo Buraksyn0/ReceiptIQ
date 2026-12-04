@@ -52,3 +52,32 @@ def test_index_failure_does_not_break_startup():
     client = FakeClient(existing=[vector_store.COLLECTION_NAME], index_error=RuntimeError("hata"))
     vector_store._ensure_collection(client)  # istisna fırlatmamalı
     assert client.indexes == []
+
+
+class FakeScrollClient:
+    def __init__(self, error=None):
+        self.error = error
+        self.calls = []
+
+    def scroll(self, collection_name, limit, with_payload, with_vectors):
+        self.calls.append((collection_name, limit))
+        if self.error:
+            raise self.error
+        return [], None
+
+
+def test_keep_alive_reads_one_record(monkeypatch):
+    client = FakeScrollClient()
+    monkeypatch.setattr(vector_store, "_get_client", lambda: client)
+
+    assert vector_store.keep_alive() is True
+    assert client.calls == [(vector_store.COLLECTION_NAME, 1)]
+
+
+def test_keep_alive_returns_false_without_client_or_on_error(monkeypatch):
+    # İstemci yok (conftest varsayılanı)
+    assert vector_store.keep_alive() is False
+
+    # Küme yanıt vermiyor
+    monkeypatch.setattr(vector_store, "_get_client", lambda: FakeScrollClient(error=RuntimeError("bağlantı yok")))
+    assert vector_store.keep_alive() is False

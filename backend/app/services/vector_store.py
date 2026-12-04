@@ -120,6 +120,26 @@ def index_receipt(
         return False
 
 
+def keep_alive() -> bool:
+    """
+    Koleksiyondan tek kayıt okur. Qdrant Cloud'un ücretsiz kümesi bir hafta
+    kullanılmazsa askıya alınıyor, sonra siliniyor; günlük bu istek boşta kalmasını önler.
+
+    Returns:
+        True (küme yanıt verdi) | False (bağlantı yok ya da hata)
+    """
+    client = _get_client()
+    if client is None:
+        return False
+
+    try:
+        client.scroll(collection_name=COLLECTION_NAME, limit=1, with_payload=False, with_vectors=False)
+        return True
+    except Exception as e:
+        log.error("Qdrant keep-alive hatası: %s", e)
+        return False
+
+
 def search_receipts(
     user_id: uuid.UUID,
     query_vector: list[float],

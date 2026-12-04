@@ -2,7 +2,10 @@
 Cron job'lar:
   1. Her gece 00:00 UTC — vadesi gelen tekrarlayan işlemleri işle
   2. Her Pazar 19:00 UTC — haftalık özet push bildirimi gönder
+  3. Her Pazartesi 02:00 UTC — ML kategori modelini yeniden eğit
+  4. Her gün 03:00 UTC — Qdrant kümesi boşta kalıp silinmesin diye küçük bir okuma isteği at
 """
+import asyncio
 import calendar
 import logging
 from datetime import datetime, timedelta, timezone
@@ -17,6 +20,7 @@ from app.db.session import AsyncSessionLocal
 from app.models.recurring import RecurringTransaction
 from app.models.receipt import Receipt
 from app.models.user import User
+from app.services import vector_store
 
 logger = logging.getLogger(__name__)
 
@@ -261,6 +265,15 @@ async def send_weekly_summary():
         logger.error(f"[Scheduler] Haftalık özet push hatası: {e}")
 
 
+async def keep_vector_store_alive():
+    """Her gün 03:00 UTC — Qdrant'a küçük bir istek at (ücretsiz küme boşta kalınca siliniyor)."""
+    # Qdrant istemcisi senkron; olay döngüsünü bekletmemek için ayrı iş parçacığında çalışır
+    if await asyncio.to_thread(vector_store.keep_alive):
+        logger.info("[Scheduler] Qdrant keep-alive başarılı.")
+    else:
+        logger.error("[Scheduler] Qdrant keep-alive başarısız — Qdrant Cloud panelinde küme durumunu kontrol et.")
+
+
 def start_scheduler():
     """Cron job'ları başlat."""
     # Tekrarlayan işlemler — her gece 00:00 UTC
@@ -287,8 +300,16 @@ def start_scheduler():
         name="ML kategori modeli yeniden eğit",
         replace_existing=True,
     )
+    # Qdrant keep-alive — her gün 03:00 UTC
+    scheduler.add_job(
+        keep_vector_store_alive,
+        trigger=CronTrigger(hour=3, minute=0, timezone="UTC"),
+        id="qdrant_keepalive",
+        name="Qdrant kümesini canlı tut",
+        replace_existing=True,
+    )
     scheduler.start()
-    logger.info("[Scheduler] Başlatıldı — gece 00:00 tekrarlayan + Pazar 19:00 haftalık özet + Pazartesi 02:00 ML retrain.")
+    logger.info("[Scheduler] Başlatıldı — gece 00:00 tekrarlayan + Pazar 19:00 haftalık özet + Pazartesi 02:00 ML retrain + 03:00 Qdrant keep-alive.")
 
 
 def stop_scheduler():
