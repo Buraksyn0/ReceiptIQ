@@ -80,3 +80,33 @@ test('doğru bilgilerle kayıt başarılı olursa e-posta doğrulama ekranına y
     expect(navigation.navigate).toHaveBeenCalledWith('VerifyEmail', { email: 'test@test.com' });
   });
 });
+
+test('istek sürerken düğmeye tekrar basılırsa ikinci kayıt isteği gitmemeli', async () => {
+  let finishRequest;
+  global.fetch = jest.fn(
+    () =>
+      new Promise((resolve) => {
+        finishRequest = () => resolve({ ok: true, json: () => Promise.resolve({ id: '1' }) });
+      })
+  );
+  const { navigation, getByText, getByPlaceholderText, queryByText } = await renderScreen();
+
+  await fireEvent.changeText(getByPlaceholderText('Full Name'), 'Test Kullanici');
+  await fireEvent.changeText(getByPlaceholderText('Email'), 'test@test.com');
+  await fireEvent.changeText(getByPlaceholderText('Password'), 'sifre123');
+  await fireEvent.changeText(getByPlaceholderText('Confirm Password'), 'sifre123');
+  await fireEvent.press(getByText(/I have read and accept the/));
+
+  // Bilerek await yok: istek henüz bitmediği için basma işlemi de tamamlanmış sayılmıyor
+  const firstPress = fireEvent.press(getByText('Sign Up'));
+
+  await waitFor(() => expect(queryByText('Signing Up...')).toBeTruthy());
+  await fireEvent.press(getByText('Signing Up...'));
+  expect(global.fetch).toHaveBeenCalledTimes(1);
+
+  finishRequest();
+  await firstPress;
+  await waitFor(() => expect(navigation.navigate).toHaveBeenCalledTimes(1));
+  // İstek bitince düğme yeniden kullanılabilir olmalı (geri dönüp tekrar denemek için)
+  await waitFor(() => expect(getByText('Sign Up')).toBeTruthy());
+});

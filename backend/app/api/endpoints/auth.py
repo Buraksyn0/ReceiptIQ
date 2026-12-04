@@ -249,6 +249,30 @@ async def reset_password(
     return {"message": "Şifre başarıyla güncellendi."}
 
 
+async def _lock_email(db: AsyncSession, email: str) -> None:
+    """
+    Aynı e-posta için aynı anda gelen kayıt/kod isteklerini sıraya sokar
+    (ör. düğmeye iki kez basılması). PostgreSQL "advisory lock": işlem
+    commit ya da rollback olunca kilit kendiliğinden açılır.
+    """
+    await db.execute(
+        select(func.pg_advisory_xact_lock(func.hashtext(f"verify:{email.lower()}")))
+    )
+
+
+async def _has_fresh_code(db: AsyncSession, email: str) -> bool:
+    """Bu adrese bekleme süresi (60 sn) içinde kod üretilmiş mi?"""
+    result = await db.execute(
+        select(EmailVerificationCode)
+        .where(EmailVerificationCode.email == email.lower())
+        .order_by(EmailVerificationCode.created_at.desc())
+    )
+    entry = result.scalars().first()
+    return entry is not None and (
+        datetime.now(timezone.utc) - entry.created_at
+    ).total_seconds() < VERIFICATION_RESEND_COOLDOWN_SECONDS
+
+
 async def _issue_verification_code(db: AsyncSession, email: str) -> None:
     """Eski kodları siler, yeni 6 haneli kod üretip DB'ye yazar ve e-postayla yollar."""
     email = email.lower()
@@ -336,6 +360,7 @@ async def resend_verification(
     """Doğrulama kodunu yeniden gönderir. Hesap var mı/yok mu sızdırmamak için hep aynı yanıt."""
     message = {"message": "Eğer bu e-posta doğrulama bekliyorsa, yeni kod gönderildi."}
     email = body.email.lower()
+    await _lock_email(db, email)
 
     result = await db.execute(select(User).where(func.lower(User.email) == email))
     user = result.scalars().first()
@@ -343,15 +368,7 @@ async def resend_verification(
         return message
 
     # Aynı adrese kısa sürede tekrar tekrar mail atılmasın (e-posta bombardımanı)
-    last = await db.execute(
-        select(EmailVerificationCode)
-        .where(EmailVerificationCode.email == email)
-        .order_by(EmailVerificationCode.created_at.desc())
-    )
-    last_entry = last.scalars().first()
-    if last_entry and (
-        datetime.now(timezone.utc) - last_entry.created_at
-    ).total_seconds() < VERIFICATION_RESEND_COOLDOWN_SECONDS:
+    if await _has_fresh_code(db, email):
         return message
 
     await _issue_verification_code(db, email)
@@ -367,6 +384,7 @@ async def create_user(
     user_in: UserCreate,
 ) -> User:
     """Yeni kullanıcı oluştur; e-posta doğrulama kodunu gönderir."""
+    await _lock_email(db, user_in.email)
     result = await db.execute(
         select(User).where(func.lower(User.email) == user_in.email.lower())
     )
@@ -378,7 +396,14 @@ async def create_user(
             detail="Bu e-posta adresi zaten kayıtlı.",
         )
 
+    repeated_request = False
     if user:
+        # Aynı e-posta + aynı şifre + taze kod = aynı isteğin tekrarı (çift basma).
+        # Yeni kod üretirsek az önce gönderdiğimiz kod geçersiz olur. Şifre farklıysa
+        # tekrar sayılmaz: aşağıdaki "kaydı ez" kuralı yeni kodla uygulanır.
+        repeated_request = bool(user.hashed_password) and security.verify_password(
+            user_in.password, user.hashed_password
+        ) and await _has_fresh_code(db, user_in.email)
         # Bu e-postayı hiç kimse kanıtlamadı (doğrulanmamış kayıt, giriş de yapılamıyor):
         # "ilk gelen kazanır" olmasın. Kaydı yeni şifreyle ez, yeni kod gönder; kodu
         # girebilen e-postanın gerçek sahibi olur. Başka birinin önceden açtığı
@@ -393,7 +418,10 @@ async def create_user(
         )
         db.add(user)
 
-    await db.commit()
+    if repeated_request:
+        await db.commit()
+    else:
+        # Kullanıcı ve kod tek commit ile yazılır; kilit o ana kadar açılmaz
+        await _issue_verification_code(db, user_in.email)
     await db.refresh(user)
-    await _issue_verification_code(db, user.email)
     return user

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { View, Text, TouchableOpacity, KeyboardAvoidingView, Platform, ScrollView, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -18,6 +18,9 @@ function SignUpScreen({ navigation }) {
   const [isPasswordVisible, setPasswordVisible] = useState(false);
   const [isConfirmVisible, setConfirmVisible] = useState(false);
   const [termsAccepted, setTermsAccepted] = useState(false);
+  const [loading, setLoading] = useState(false);
+  // state ekrana bir sonraki çizimde yansır; ref anında değişir, hızlı çift basmayı da yakalar
+  const submittingRef = useRef(false);
 
   const handleSignUp = async () => {
     // 1. Temel Validasyonlar (Kapı Koruması)
@@ -40,6 +43,10 @@ function SignUpScreen({ navigation }) {
       alert("Devam etmek için Kullanım Koşulları ve Gizlilik Politikası'nı kabul etmen gerekiyor.");
       return;
     }
+
+    if (submittingRef.current) return;
+    submittingRef.current = true;
+    setLoading(true);
 
     try {
       // Tek merkezden URL yönetimi — Constants/Config.js
@@ -69,6 +76,9 @@ function SignUpScreen({ navigation }) {
 
     } catch (error) {
       alert("Sunucuya bağlanılamadı. Backend'in açık olduğundan emin ol!");
+    } finally {
+      submittingRef.current = false;
+      setLoading(false);
     }
   };
 
@@ -147,7 +157,9 @@ function SignUpScreen({ navigation }) {
                 </Text>
               </TouchableOpacity>
 
-              <PrimaryButton onPress={handleSignUp} disabled={!termsAccepted}>Sign Up</PrimaryButton>
+              <PrimaryButton onPress={handleSignUp} disabled={!termsAccepted || loading}>
+                {loading ? 'Signing Up...' : 'Sign Up'}
+              </PrimaryButton>
             </View>
 
             {/* Footer */}

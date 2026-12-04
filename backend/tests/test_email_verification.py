@@ -8,12 +8,16 @@ Bu sayede biri başkasının e-postasıyla hesap açıp, o kişinin hesabını
 E-posta gönderimi conftest.py'de sahtelenmiş; gönderilen kodlar
 `sent_verification_emails` listesinden okunur.
 """
+import asyncio
 from datetime import datetime, timedelta, timezone
 
 import pytest
 from sqlalchemy import update
 
+from app.api import deps
+from app.main import app
 from app.models.email_verification import EmailVerificationCode
+from tests.conftest import TestSessionLocal
 
 EMAIL = "yeni_kullanici@test.com"
 PASSWORD = "testpass123"
@@ -263,3 +267,74 @@ async def test_signup_email_match_is_case_insensitive(client, test_user):
         },
     )
     assert res.status_code == 400
+
+
+# ── Aynı isteğin iki kez gelmesi (düğmeye çift basma) ───────────────────────
+
+def _use_one_session_per_request(monkeypatch):
+    """Canlıdaki gibi her isteğe ayrı DB oturumu ver (client fixture'ı tek oturum paylaşır)."""
+
+    async def own_session():
+        async with TestSessionLocal() as session:
+            yield session
+
+    monkeypatch.setitem(app.dependency_overrides, deps.get_db, own_session)
+
+
+async def test_repeated_signup_keeps_the_first_code_valid(client, sent_verification_emails):
+    await _signup(client)
+    await _signup(client)
+
+    assert len(sent_verification_emails) == 1
+    assert (await _verify(client, sent_verification_emails[0][1])).status_code == 200
+
+
+@pytest.mark.parametrize("gap", [0.0, 0.05, 0.2])
+async def test_overlapping_signups_send_one_working_code(
+    client, monkeypatch, sent_verification_emails, gap
+):
+    _use_one_session_per_request(monkeypatch)
+
+    async def second():
+        await asyncio.sleep(gap)
+        return await _signup(client)
+
+    await asyncio.gather(_signup(client), second())  # ikisi de 200 dönmeli
+
+    assert len(sent_verification_emails) == 1
+    assert (await _verify(client, sent_verification_emails[0][1])).status_code == 200
+
+
+async def test_repeated_signup_after_cooldown_sends_new_code(
+    client, db_session, sent_verification_emails
+):
+    await _signup(client)
+    await db_session.execute(
+        update(EmailVerificationCode).values(
+            created_at=datetime.now(timezone.utc) - timedelta(minutes=2)
+        )
+    )
+    await db_session.commit()
+
+    await _signup(client)
+
+    assert len(sent_verification_emails) == 2
+
+
+async def test_overlapping_resends_send_one_working_code(
+    client, db_session, monkeypatch, sent_verification_emails
+):
+    await _signup(client)
+    await db_session.execute(
+        update(EmailVerificationCode).values(
+            created_at=datetime.now(timezone.utc) - timedelta(minutes=2)
+        )
+    )
+    await db_session.commit()
+    _use_one_session_per_request(monkeypatch)
+
+    resend = lambda: client.post("/api/v1/auth/resend-verification", json={"email": EMAIL})
+    await asyncio.gather(resend(), resend())
+
+    assert len(sent_verification_emails) == 2  # ilk kayıt + tek bir yeni kod
+    assert (await _verify(client, sent_verification_emails[-1][1])).status_code == 200
