@@ -77,6 +77,11 @@ export const AuthProvider = ({ children }) => {
     return null;
   }, []);
 
+  // Ekran sunucu cevabını beklemeden güncellensin (ör. karanlık mod anahtarı)
+  const updateUser = useCallback((changes) => {
+    setUser((prev) => (prev ? { ...prev, ...changes } : prev));
+  }, []);
+
   const refreshUser = useCallback(async () => {
     if (userToken) {
       return fetchUser(userToken);
@@ -136,7 +141,7 @@ export const AuthProvider = ({ children }) => {
 
   return (
     <AuthContext.Provider
-      value={{ login, logout, refreshUser, userToken, user, isLoading }}
+      value={{ login, logout, refreshUser, updateUser, userToken, user, isLoading }}
     >
       {children}
     </AuthContext.Provider>

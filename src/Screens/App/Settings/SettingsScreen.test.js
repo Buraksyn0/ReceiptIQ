@@ -49,17 +49,17 @@ const USER = {
   created_at: '2026-01-15T00:00:00.000Z',
 };
 
-async function renderScreen({ user = USER, logout = jest.fn(), refreshUser = jest.fn(), fetchImpl } = {}) {
+async function renderScreen({ user = USER, logout = jest.fn(), refreshUser = jest.fn(), updateUser = jest.fn(), fetchImpl } = {}) {
   global.fetch = fetchImpl || jest.fn(() => Promise.resolve({ ok: true, json: () => Promise.resolve({}) }));
   const navigation = { navigate: jest.fn() };
   const rendered = await render(
     <SafeAreaProvider initialMetrics={{ frame: { x: 0, y: 0, width: 0, height: 0 }, insets }}>
-      <AuthContext.Provider value={{ user, userToken: 'sahte-token', logout, refreshUser }}>
+      <AuthContext.Provider value={{ user, userToken: 'sahte-token', logout, refreshUser, updateUser }}>
         <SettingsScreen navigation={navigation} />
       </AuthContext.Provider>
     </SafeAreaProvider>
   );
-  return { navigation, logout, refreshUser, ...rendered };
+  return { navigation, logout, refreshUser, updateUser, ...rendered };
 }
 
 afterEach(() => {
@@ -173,4 +173,62 @@ test('profili düzenle: yeni ad ile doğru PATCH isteği atılmalı', async () =
   const [, options] = patchSpy.mock.calls[0];
   const body = JSON.parse(options.body);
   expect(body.full_name).toBe('Burak Sayan Test');
+});
+
+
+// ── Anahtarlar ve profil fotoğrafı ──────────────────────────────────────────
+
+test('karanlık mod: dokununca ekran sunucu cevabını beklemeden değişmeli, istek de gitmeli', async () => {
+  let finishRequest;
+  const fetchImpl = jest.fn(
+    () => new Promise((resolve) => { finishRequest = () => resolve({ ok: true, json: () => Promise.resolve({}) }); })
+  );
+  const { getByText, updateUser } = await renderScreen({ fetchImpl });
+
+  const press = fireEvent.press(getByText('Karanlık Mod'));
+
+  // Sunucu henüz cevap vermedi ama kullanıcı yerelde güncellenmiş olmalı
+  await waitFor(() => expect(updateUser).toHaveBeenCalledWith({ theme_preference: 'dark' }));
+  const [url, options] = fetchImpl.mock.calls[0];
+  expect(url).toContain('/users/me');
+  expect(JSON.parse(options.body)).toEqual({ theme_preference: 'dark' });
+
+  finishRequest();
+  await press;
+  expect(updateUser).toHaveBeenCalledTimes(1); // başarılıysa geri alma yok
+});
+
+test('karanlık mod: sunucu hata verirse değişiklik geri alınmalı ve uyarı gösterilmeli', async () => {
+  jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  const fetchImpl = jest.fn(() => Promise.resolve({ ok: false, json: () => Promise.resolve({}) }));
+  const { getByText, updateUser } = await renderScreen({ fetchImpl });
+
+  await fireEvent.press(getByText('Karanlık Mod'));
+
+  await waitFor(() => expect(updateUser).toHaveBeenLastCalledWith({ theme_preference: 'light' }));
+  expect(updateUser).toHaveBeenNthCalledWith(1, { theme_preference: 'dark' });
+  expect(Alert.alert).toHaveBeenCalled();
+});
+
+test('bildirimler: satıra her dokunuşta anahtar tam bir kez dönmeli', async () => {
+  const { getByRole } = await renderScreen();
+  const notificationRow = () => getByRole('switch', { name: /Bildirimler/ });
+
+  expect(notificationRow()).toBeChecked();
+  await fireEvent.press(notificationRow());
+  expect(notificationRow()).not.toBeChecked();
+  await fireEvent.press(notificationRow());
+  expect(notificationRow()).toBeChecked();
+});
+
+test('profil fotoğrafı açılamazsa boş daire yerine kişi simgesi gösterilmeli', async () => {
+  const { queryByTestId } = await renderScreen({
+    user: { ...USER, avatar_url: '/avatars/yok.jpg' },
+  });
+
+  expect(queryByTestId('profile-avatar-image')).toBeTruthy();
+
+  await fireEvent(queryByTestId('profile-avatar-image'), 'error');
+
+  expect(queryByTestId('profile-avatar-image')).toBeNull();
 });

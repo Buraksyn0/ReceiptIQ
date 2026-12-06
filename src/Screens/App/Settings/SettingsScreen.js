@@ -1,4 +1,4 @@
-import React, { useState, useContext, useMemo } from 'react';
+import React, { useState, useContext, useMemo, useEffect } from 'react';
 import * as Haptics from 'expo-haptics';
 import * as ImagePicker from 'expo-image-picker';
 import {
@@ -29,19 +29,24 @@ function SettingItem({ icon, label, color, onPress, isToggle, value, onToggle, s
       style={styles.settingRow}
       onPress={isToggle ? onToggle : onPress}
       activeOpacity={isToggle ? 1 : 0.7}
+      accessibilityRole={isToggle ? 'switch' : undefined}
+      accessibilityState={isToggle ? { checked: !!value } : undefined}
     >
       <View style={[styles.iconBox, { backgroundColor: color + '15' }]}>
         <Ionicons name={icon} size={22} color={color} />
       </View>
       <Text style={styles.settingText}>{label}</Text>
       {isToggle ? (
-        <Switch
-          trackColor={{ false: '#767577', true: color }}
-          thumbColor={value ? '#fff' : '#f4f3f4'}
-          ios_backgroundColor="#3e3e3e"
-          onValueChange={onToggle}
-          value={value}
-        />
+        // Dokunuşları tüm satır karşılar; Switch'in kendi dokunuşu kapalı. İkisi birden
+        // tetiklenirse aynı anahtar iki kez çevrilip eski haline dönebiliyor.
+        <View pointerEvents="none">
+          <Switch
+            trackColor={{ false: '#767577', true: color }}
+            thumbColor={value ? '#fff' : '#f4f3f4'}
+            ios_backgroundColor="#3e3e3e"
+            value={value}
+          />
+        </View>
       ) : rightLabel ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: s(6) }}>
           <Text style={{ fontSize: ms(14), color: colors?.textSecondary, fontWeight: '500' }}>{rightLabel}</Text>
@@ -395,6 +400,7 @@ function EditProfileModal({ visible, onClose, user, userToken, apiBaseUrl, t, co
   const [city, setCity] = useState(user?.city || '');
   const [phone, setPhone] = useState(user?.phone || '');
   const [avatarUri, setAvatarUri] = useState(null); // yerel seçilen fotoğraf
+  const [avatarFailed, setAvatarFailed] = useState(false); // sunucudaki dosya açılamadı
   const [loading, setLoading] = useState(false);
 
   React.useEffect(() => {
@@ -403,6 +409,7 @@ function EditProfileModal({ visible, onClose, user, userToken, apiBaseUrl, t, co
       setCity(user?.city || '');
       setPhone(user?.phone || '');
       setAvatarUri(null);
+      setAvatarFailed(false);
     }
   }, [visible, user]);
 
@@ -439,11 +446,12 @@ function EditProfileModal({ visible, onClose, user, userToken, apiBaseUrl, t, co
         const ext = filename.split('.').pop()?.toLowerCase() || 'jpg';
         const mime = ext === 'png' ? 'image/png' : ext === 'webp' ? 'image/webp' : 'image/jpeg';
         formData.append('file', { uri: avatarUri, name: filename, type: mime });
-        await fetch(apiUrl('/users/me/avatar'), {
+        const avatarRes = await fetch(apiUrl('/users/me/avatar'), {
           method: 'POST',
           headers: { Authorization: `Bearer ${userToken}` },
           body: formData,
         });
+        if (!avatarRes.ok) throw new Error();
       }
 
       // 2. Profil bilgilerini güncelle
@@ -470,7 +478,7 @@ function EditProfileModal({ visible, onClose, user, userToken, apiBaseUrl, t, co
   };
 
   // Mevcut avatar URL'si (backend'den gelen)
-  const currentAvatarUrl = user?.avatar_url
+  const currentAvatarUrl = user?.avatar_url && !avatarFailed
     ? `${apiBaseUrl}${user.avatar_url}`
     : null;
   const displayAvatar = avatarUri || currentAvatarUrl;
@@ -517,6 +525,7 @@ function EditProfileModal({ visible, onClose, user, userToken, apiBaseUrl, t, co
                     <Image
                       source={{ uri: displayAvatar }}
                       style={{ width: s(90), height: s(90), borderRadius: s(28) }}
+                      onError={() => setAvatarFailed(true)}
                     />
                   ) : (
                     <Ionicons name="person" size={36} color={Colors.primary} />
@@ -739,7 +748,7 @@ function ChangePasswordModal({ visible, onClose, userEmail, userToken, t, colors
 
 function SettingsScreen({ navigation }) {
   const tabBarPadding = useTabBarPadding();
-  const { user, userToken, logout, refreshUser } = useContext(AuthContext);
+  const { user, userToken, logout, refreshUser, updateUser } = useContext(AuthContext);
   const { isDarkMode, colors } = useTheme();
   const { t, language } = useLanguage();
   const { currency, currencySymbol } = useCurrency();
@@ -747,8 +756,12 @@ function SettingsScreen({ navigation }) {
   const { dateFormat, setDateFormat } = useDateFormat();
   const styles = useMemo(() => createStyles(colors), [colors]);
 
-  const [darkModeLocal, setDarkModeLocal] = useState(user?.theme_preference === 'dark');
   const [isNotifications, setIsNotifications] = useState(true);
+  // Sunucudaki fotoğraf dosyası yoksa boş daire yerine kişi simgesi gösterilir
+  const [avatarFailed, setAvatarFailed] = useState(false);
+  useEffect(() => {
+    setAvatarFailed(false);
+  }, [user?.avatar_url]);
   const [langPickerVisible, setLangPickerVisible] = useState(false);
   const [currencyPickerVisible, setCurrencyPickerVisible] = useState(false);
   const [dateFormatPickerVisible, setDateFormatPickerVisible] = useState(false);
@@ -760,17 +773,24 @@ function SettingsScreen({ navigation }) {
   };
 
   const handleThemeToggle = async () => {
-    const next = !darkModeLocal;
-    setDarkModeLocal(next);
+    const previous = isDarkMode ? 'dark' : 'light';
+    const next = isDarkMode ? 'light' : 'dark';
+    // Önce ekranı değiştir, sunucuya sonra bildir: yavaş internette anahtar tepkisiz kalıyor,
+    // kullanıcı tekrar basınca ikinci basış birincisini geri alıyordu.
+    updateUser?.({ theme_preference: next });
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     try {
-      await fetch(apiUrl('/users/me'), {
+      const res = await fetch(apiUrl('/users/me'), {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${userToken}` },
-        body: JSON.stringify({ theme_preference: next ? 'dark' : 'light' }),
+        body: JSON.stringify({ theme_preference: next }),
       });
-      refreshUser?.();
-    } catch (e) {}
+      if (!res.ok) throw new Error();
+    } catch (e) {
+      updateUser?.({ theme_preference: previous });
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      Alert.alert(t.error, t.serverError);
+    }
   };
 
   const handleLanguageSelect = async (langCode) => {
@@ -880,7 +900,7 @@ function SettingsScreen({ navigation }) {
   const displayEmail = user?.email || '—';
   const displayCity = user?.city;
   const displayPhone = user?.phone;
-  const displayAvatar = user?.avatar_url ? `${API_BASE_URL}${user.avatar_url}` : null;
+  const displayAvatar = user?.avatar_url && !avatarFailed ? `${API_BASE_URL}${user.avatar_url}` : null;
   const memberSinceText = user?.created_at
     ? new Date(user.created_at).toLocaleDateString(
         language === 'tr' ? 'tr-TR' : language === 'de' ? 'de-DE' : language === 'fr' ? 'fr-FR' : language === 'ru' ? 'ru-RU' : 'en-US',
@@ -901,7 +921,12 @@ function SettingsScreen({ navigation }) {
           {/* Avatar */}
           <View style={[styles.avatar, { overflow: 'hidden' }]}>
             {displayAvatar ? (
-              <Image source={{ uri: displayAvatar }} style={{ width: s(60), height: s(60), borderRadius: s(18) }} />
+              <Image
+                testID="profile-avatar-image"
+                source={{ uri: displayAvatar }}
+                style={{ width: s(60), height: s(60), borderRadius: s(18) }}
+                onError={() => setAvatarFailed(true)}
+              />
             ) : (
               <Ionicons name="person" size={30} color={Colors.primary} />
             )}
