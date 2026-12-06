@@ -59,3 +59,45 @@ async def test_upload_avatar_rejects_invalid_content_type(client, test_user):
     )
 
     assert res.status_code == 400
+
+
+# ── Profil fotoğrafları kalıcı depolamada (STORAGE_DIR) tutulmalı ───────────
+
+def test_avatars_dir_lives_under_storage_dir(tmp_path):
+    """Uygulama klasörüne değil STORAGE_DIR'e (Railway'de kalıcı volume) yazılmalı."""
+    from unittest.mock import patch
+
+    from app.core.config import settings
+    from app.services.storage import avatars_dir
+
+    with patch.object(settings, "STORAGE_DIR", str(tmp_path)):
+        assert avatars_dir() == str(tmp_path / "avatars")
+
+
+def test_static_avatar_route_serves_the_same_folder_the_upload_writes_to():
+    """Yükleme bir klasöre yazıp /avatars başka klasörden sunarsa fotoğraf hiç görünmez."""
+    from app.api.endpoints import users as users_endpoint
+    from app.main import app
+
+    mount = next(r for r in app.routes if getattr(r, "name", "") == "avatars")
+    assert mount.app.directory == users_endpoint.AVATARS_DIR
+
+
+async def test_upload_avatar_creates_folder_and_saves_file(client, test_user, tmp_path, monkeypatch):
+    """Klasör yoksa (ör. volume yeni bağlandı) yükleme hata vermeden klasörü oluşturmalı."""
+    from app.api.endpoints import users as users_endpoint
+
+    folder = tmp_path / "henuz-yok" / "avatars"
+    monkeypatch.setattr(users_endpoint, "AVATARS_DIR", str(folder))
+    auth_headers = {"Authorization": f"Bearer {test_user['token']}"}
+
+    res = await client.post(
+        "/api/v1/users/me/avatar",
+        files={"file": ("foto.png", b"\x89PNG sahte icerik", "image/png")},
+        headers=auth_headers,
+    )
+
+    assert res.status_code == 200
+    avatar_url = res.json()["avatar_url"]
+    assert avatar_url.startswith("/avatars/")
+    assert (folder / avatar_url.split("/")[-1]).read_bytes() == b"\x89PNG sahte icerik"

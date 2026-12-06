@@ -1,3 +1,4 @@
+import logging
 import os
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
@@ -11,12 +12,17 @@ from slowapi.errors import RateLimitExceeded
 from app.api.api import api_router
 from app.core.config import settings
 from app.core.scheduler import start_scheduler, stop_scheduler
+from app.services.storage import avatars_dir
 
 # Rate limiter — IP bazlı
 limiter = Limiter(key_func=get_remote_address)
 
-AVATARS_DIR = os.path.join(os.path.dirname(__file__), "../avatars")
-os.makedirs(AVATARS_DIR, exist_ok=True)
+# Profil fotoğrafları kalıcı volume'da tutulur (bkz. storage.avatars_dir)
+AVATARS_DIR = avatars_dir()
+try:
+    os.makedirs(AVATARS_DIR, exist_ok=True)
+except OSError as e:  # ör. yerelde /data yazılamıyorsa uygulama yine açılsın
+    logging.getLogger(__name__).warning("Avatar klasörü oluşturulamadı (%s): %s", AVATARS_DIR, e)
 
 
 @asynccontextmanager
@@ -54,7 +60,7 @@ app.add_middleware(
 app.include_router(api_router, prefix=settings.API_V1_STR)
 
 # Avatar fotoğraflarını statik olarak sun
-app.mount("/avatars", StaticFiles(directory=AVATARS_DIR), name="avatars")
+app.mount("/avatars", StaticFiles(directory=AVATARS_DIR, check_dir=False), name="avatars")
 
 
 @app.get("/")

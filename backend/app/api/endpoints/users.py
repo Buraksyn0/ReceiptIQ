@@ -13,11 +13,11 @@ from app.models.receipt import Receipt
 from app.models.budget import Budget
 from app.schemas.user import User as UserSchema, UserUpdate
 from app.services import apple_auth, data_cleanup
+from app.services.storage import avatars_dir
 
 log = logging.getLogger(__name__)
 
-AVATARS_DIR = os.path.join(os.path.dirname(__file__), "../../../../avatars")
-os.makedirs(AVATARS_DIR, exist_ok=True)
+AVATARS_DIR = avatars_dir()
 
 router = APIRouter()
 
@@ -83,6 +83,7 @@ async def upload_avatar(
     # Yeni dosyayı kaydet
     ext = file.filename.rsplit(".", 1)[-1] if "." in file.filename else "jpg"
     filename = f"{uuid.uuid4()}.{ext}"
+    os.makedirs(AVATARS_DIR, exist_ok=True)
     file_path = os.path.join(AVATARS_DIR, filename)
     content = await file.read()
     with open(file_path, "wb") as f:

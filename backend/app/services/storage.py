@@ -24,6 +24,16 @@ import aiofiles
 from app.core.config import settings
 
 
+def avatars_dir() -> str:
+    """
+    Profil fotoğraflarının klasörü: {STORAGE_DIR}/avatars.
+
+    STORAGE_DIR Railway'de kalıcı volume'a (/data) denk gelir. Fotoğraflar uygulama
+    klasörüne yazılırsa her yeni dağıtımda silinir, veritabanında yol kalır, dosya kalmaz.
+    """
+    return str(Path(settings.STORAGE_DIR) / "avatars")
+
+
 # === Magic byte sözlüğü ===
 # Sadece gerçekten desteklediğimiz formatları kabul ediyoruz
 _MIME_SIGNATURES: dict[str, list[bytes]] = {
