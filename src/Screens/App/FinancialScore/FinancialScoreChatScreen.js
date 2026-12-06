@@ -107,7 +107,10 @@ export default function FinancialScoreChatScreen({ navigation }) {
 
       <KeyboardAvoidingView
         style={{ flex: 1 }}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        // Android tam ekran (edge-to-edge) modunda pencere klavyeye göre küçülmüyor, yer açmak bize düşüyor.
+        // Klavye kapalıyken kapatılır; yoksa altta gezinme çubuğu kadar boşluk kalıyor.
+        behavior="padding"
+        enabled={Platform.OS === 'ios' || keyboardVisible}
         keyboardVerticalOffset={0}
       >
         {/* MESAJLAR */}

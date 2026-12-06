@@ -322,7 +322,9 @@ function RecurringScreen({ navigation }) {
                 </TouchableOpacity>
               </View>
 
-              <ScrollView style={{ flex: 1 }} showsVerticalScrollIndicator={false} showsHorizontalScrollIndicator={false}>
+              {/* flexShrink: pencere yüksekliği içeriğe göre belirlenir (maxHeight'a kadar); flex:1 olsa
+                  kalan alan 0 çıkar ve form Android'de görünmez olur */}
+              <ScrollView style={{ flexShrink: 1 }} showsVerticalScrollIndicator={false} showsHorizontalScrollIndicator={false}>
                 {/* İsim */}
                 <Text style={styles.label}>İşlem Adı</Text>
                 <View style={styles.inputRow}>
