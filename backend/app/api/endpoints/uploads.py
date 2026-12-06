@@ -38,6 +38,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 
+from app.core.formatting import tr_number
 from app.api import deps
 from app.models.user import User
 from app.models.uploaded_file import UploadedFile
@@ -262,7 +263,7 @@ async def confirm_upload_as_receipt(
             title="Anormal Harcama Tespit Edildi",
             message=(
                 f"{receipt.merchant_name or 'Bilinmeyen mağaza'} fişindeki "
-                f"₺{float(receipt.total_amount):.2f} tutarı, "
+                f"₺{tr_number(receipt.total_amount)} tutarı, "
                 f"{CATEGORY_LABELS.get(receipt.category or '', receipt.category or 'Diğer')} kategorisindeki normal harcamalarınızdan "
                 f"belirgin şekilde farklı."
             ),
@@ -290,7 +291,7 @@ async def confirm_upload_as_receipt(
                 send_push(
                     token=current_user.push_token,
                     title="🚨 Anormal Harcama Tespit Edildi",
-                    body=f"{merchant} — ₺{amount_val:,.0f} tutarındaki işlem alışılmadık görünüyor.",
+                    body=f"{merchant} — ₺{tr_number(amount_val, 0)} tutarındaki işlem alışılmadık görünüyor.",
                     data={"type": "anomaly", "receipt_id": str(receipt.id)},
                 )
             )

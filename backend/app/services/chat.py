@@ -17,6 +17,7 @@ from datetime import datetime, timezone
 
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, func
+from app.core.formatting import tr_number
 
 log = logging.getLogger(__name__)
 
@@ -42,7 +43,7 @@ Kurallar:
 - "Hayır", "tamam", "oldu", "teşekkürler", "yok" gibi kapanış ifadelerine kısa ve doğal şekilde karşılık ver — yeniden tanıtım yapma
 - Selamlama veya genel sorularda sıcak ve samimi yanıt ver, ardından finansal konulara nazikçe yönlendir
 - Finansal sorularda sana verilen GERÇEK verilere dayan; tahmin veya varsayım yapma
-- Tutar bilgilerinde ₺ sembolü kullan
+- Tutar bilgilerinde ₺ sembolü kullan ve Türkçe biçimle yaz (binlik ayracı nokta, ondalık virgül: ₺1.234,56)
 - Tarih bilgilerini Türkçe formatla (15 Ocak 2026 gibi)
 - Kategori adları Türkçe göster (food→Gıda, transport→Ulaşım vb.)
 - Az veri olsa bile (1-2 fiş) elindeki veriyi kullanarak somut bir yanıt ver; sadece HİÇ veri yoksa "Bu konuda henüz yeterli veri bulunamadı." de
@@ -156,22 +157,22 @@ async def _build_analytics_context(db: AsyncSession, user_id: uuid.UUID) -> str:
 
     month_name = now.strftime("%B %Y")
     lines.append(f"📅 Bu ay ({month_name}):")
-    lines.append(f"  • Toplam gider: ₺{this_expense:,.2f}")
-    lines.append(f"  • Toplam gelir: ₺{this_income:,.2f}")
-    lines.append(f"  • Net bakiye: ₺{this_income - this_expense:,.2f}")
+    lines.append(f"  • Toplam gider: ₺{tr_number(this_expense)}")
+    lines.append(f"  • Toplam gelir: ₺{tr_number(this_income)}")
+    lines.append(f"  • Net bakiye: ₺{tr_number(this_income - this_expense)}")
 
     if last_month_expense > 0:
         diff = this_expense - last_month_expense
         sign = "+" if diff >= 0 else ""
-        lines.append(f"\n📊 Geçen aya göre gider farkı: {sign}₺{diff:,.2f}")
+        lines.append(f"\n📊 Geçen aya göre gider farkı: {sign}₺{tr_number(diff)}")
 
     if cat_rows:
         lines.append(f"\n🏷️ Bu ay kategori bazında giderler:")
         for row in cat_rows:
             label = _label(row.category or "other")
-            lines.append(f"  • {label}: ₺{float(row.total):,.2f}")
+            lines.append(f"  • {label}: ₺{tr_number(float(row.total))}")
         top_cat = _label(cat_rows[0].category or "other")
-        lines.append(f"\n🔝 En fazla harcanan kategori: {top_cat} (₺{float(cat_rows[0].total):,.2f})")
+        lines.append(f"\n🔝 En fazla harcanan kategori: {top_cat} (₺{tr_number(float(cat_rows[0].total))})")
 
     if recent:
         lines.append(f"\n🧾 Son işlemler:")
@@ -179,7 +180,7 @@ async def _build_analytics_context(db: AsyncSession, user_id: uuid.UUID) -> str:
             date_str = r.receipt_date.strftime("%d.%m.%Y") if r.receipt_date else "?"
             label = _label(r.category or "other")
             tip = "Gelir" if r.receipt_type == "income" else "Gider"
-            lines.append(f"  • {date_str} | {r.merchant_name or 'Bilinmiyor'} | {label} | ₺{float(r.total_amount or 0):,.2f} ({tip})")
+            lines.append(f"  • {date_str} | {r.merchant_name or 'Bilinmiyor'} | {label} | ₺{tr_number(float(r.total_amount or 0))} ({tip})")
 
     return "\n".join(lines)
 
@@ -194,7 +195,7 @@ def _format_rag_context(receipts: list[dict]) -> str:
         if r.get("category"):
             lines.append(f"   Kategori: {_label(r['category'])}")
         if r.get("amount"):
-            lines.append(f"   Tutar: ₺{r['amount']}")
+            lines.append(f"   Tutar: ₺{tr_number(r['amount'])}")
         if r.get("date"):
             lines.append(f"   Tarih: {r['date']}")
         if r.get("text"):
@@ -226,7 +227,7 @@ def _build_sources_text(relevant: list[dict]) -> str:
         merchant = r.get("merchant_name") or "Bilinmiyor"
         date_str = fmt_date(r.get("date") or "") if r.get("date") else "?"
         amount = r.get("amount")
-        amount_str = f" · ₺{amount}" if amount else ""
+        amount_str = f" · ₺{tr_number(amount)}" if amount else ""
         lines.append(f"{merchant} ({date_str}{amount_str})")
     return "\n".join(lines)
 
@@ -347,7 +348,7 @@ Kurallar:
 - "Hayır", "tamam", "oldu", "teşekkürler", "yok" gibi kapanış ifadelerine kısa ve doğal şekilde karşılık ver — yeniden tanıtım yapma
 - Selamlama veya genel sorularda sıcak yanıt ver, ardından tasarruf hedefine nazikçe yönlendir
 - Tasarruf sorularında sana verilen GERÇEK verilere dayan
-- Tutar bilgilerinde ₺ sembolü kullan
+- Tutar bilgilerinde ₺ sembolü kullan ve Türkçe biçimle yaz (binlik ayracı nokta, ondalık virgül: ₺1.234,56)
 - Pratik ve uygulanabilir tavsiyeler ver
 - Kullanıcıyı hedefe ulaşması için teşvik et
 - Veri yoksa "Bu konuda henüz yeterli veri bulunamadı." de
@@ -406,11 +407,11 @@ async def _build_savings_context(db: AsyncSession, user_id: uuid.UUID) -> str:
 
     lines = ["=== TASARRUF HEDEFİ DURUMU ===\n"]
     lines.append(f"Hedef adı: {goal.title}")
-    lines.append(f"Hedef tutar: ₺{target:,.2f}")
-    lines.append(f"Biriktirilen: ₺{saved:,.2f}")
-    lines.append(f"Kalan: ₺{remaining:,.2f}")
+    lines.append(f"Hedef tutar: ₺{tr_number(target)}")
+    lines.append(f"Biriktirilen: ₺{tr_number(saved)}")
+    lines.append(f"Kalan: ₺{tr_number(remaining)}")
     lines.append(f"İlerleme: %{progress}")
-    lines.append(f"Aylık ortalama tasarruf: ₺{avg_monthly:,.2f}" if avg_monthly > 0 else "Henüz yeterli aylık veri yok.")
+    lines.append(f"Aylık ortalama tasarruf: ₺{tr_number(avg_monthly)}" if avg_monthly > 0 else "Henüz yeterli aylık veri yok.")
     if estimated is not None:
         lines.append(f"Bu hızla tahmini hedefe ulaşma süresi: {estimated} ay")
     if goal.deadline:
@@ -419,10 +420,10 @@ async def _build_savings_context(db: AsyncSession, user_id: uuid.UUID) -> str:
         months_left = max(days_left / 30, 0.1)
         req = round(remaining / months_left, 2) if remaining > 0 else 0
         lines.append(f"Son tarih: {goal.deadline.strftime('%d.%m.%Y')} ({max(days_left, 0)} gün kaldı)")
-        lines.append(f"Hedefe ulaşmak için gereken aylık tasarruf: ₺{req:,.2f}")
+        lines.append(f"Hedefe ulaşmak için gereken aylık tasarruf: ₺{tr_number(req)}")
     lines.append(f"\nGenel finans özeti:")
-    lines.append(f"  • Hedef başlangıcından bu yana toplam gelir: ₺{income:,.2f}")
-    lines.append(f"  • Hedef başlangıcından bu yana toplam gider: ₺{expense:,.2f}")
+    lines.append(f"  • Hedef başlangıcından bu yana toplam gelir: ₺{tr_number(income)}")
+    lines.append(f"  • Hedef başlangıcından bu yana toplam gider: ₺{tr_number(expense)}")
 
     return "\n".join(lines)
 
@@ -438,7 +439,7 @@ Kurallar:
 - "Hayır", "tamam", "oldu", "teşekkürler", "yok" gibi kapanış ifadelerine kısa ve doğal şekilde karşılık ver — yeniden tanıtım yapma
 - Selamlama veya genel sorularda sıcak yanıt ver, ardından finansal sağlık konularına nazikçe yönlendir
 - Finansal sorularda sana verilen GERÇEK skor ve faktör verilerine dayan
-- Tutar bilgilerinde ₺ sembolü kullan
+- Tutar bilgilerinde ₺ sembolü kullan ve Türkçe biçimle yaz (binlik ayracı nokta, ondalık virgül: ₺1.234,56)
 - Skoru artırmak için somut, uygulanabilir adımlar öner
 - Kullanıcıyı olumsuz yargılama, yapıcı ol
 - Finansal terminolojiyi basit Türkçeyle açıkla
@@ -493,7 +494,7 @@ async def _build_financial_score_context(db: AsyncSession, user_id: uuid.UUID) -
         pct = round(spent / b.limit_amount * 100) if b.limit_amount > 0 else 0
         status = "✅" if pct <= 85 else "⚠️" if pct <= 100 else "❌ AŞILDI"
         budget_lines.append(
-            f"  • {b.category}: ₺{spent:,.2f} / ₺{b.limit_amount:,.2f} limit (%{pct}) {status}"
+            f"  • {b.category}: ₺{tr_number(spent)} / ₺{tr_number(b.limit_amount)} limit (%{pct}) {status}"
         )
 
     # Tasarruf hedefi
@@ -515,8 +516,8 @@ async def _build_financial_score_context(db: AsyncSession, user_id: uuid.UUID) -
 
     lines.append("📊 Son 30 Günlük Özet:")
     lines.append(f"  • Toplam fiş sayısı: {total_receipts}")
-    lines.append(f"  • Gelir: ₺{income_30:,.2f}")
-    lines.append(f"  • Gider: ₺{expense_30:,.2f}")
+    lines.append(f"  • Gelir: ₺{tr_number(income_30)}")
+    lines.append(f"  • Gider: ₺{tr_number(expense_30)}")
     if expense_30 > 0:
         ratio = round(income_30 / expense_30 * 100)
         lines.append(f"  • Gelir/Gider oranı: %{ratio}")
@@ -533,12 +534,12 @@ async def _build_financial_score_context(db: AsyncSession, user_id: uuid.UUID) -
         progress = min(round(saved_amount / target * 100, 1), 100) if target > 0 else 0
         remaining = max(target - saved_amount, 0)
         lines.append(f"\n🏆 Tasarruf Hedefi: {goal.title}")
-        lines.append(f"  • Hedef: ₺{target:,.2f} | Biriktirilen: ₺{saved_amount:,.2f}")
-        lines.append(f"  • İlerleme: %{progress} | Kalan: ₺{remaining:,.2f}")
+        lines.append(f"  • Hedef: ₺{tr_number(target)} | Biriktirilen: ₺{tr_number(saved_amount)}")
+        lines.append(f"  • İlerleme: %{progress} | Kalan: ₺{tr_number(remaining)}")
     else:
         lines.append("\n🏆 Aktif tasarruf hedefi yok.")
 
-    lines.append(f"\n💳 Tüm zamanlar: Toplam gelir ₺{total_income_all:,.2f}, Toplam gider ₺{total_expense_all:,.2f}")
+    lines.append(f"\n💳 Tüm zamanlar: Toplam gelir ₺{tr_number(total_income_all)}, Toplam gider ₺{tr_number(total_expense_all)}")
 
     return "\n".join(lines)
 

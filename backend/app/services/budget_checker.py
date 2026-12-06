@@ -16,6 +16,7 @@ from datetime import datetime, timezone
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, func
 
+from app.core.formatting import tr_number
 from app.models.budget import Budget
 from app.models.receipt import Receipt
 from app.models.notification import Notification
@@ -111,8 +112,8 @@ async def check_and_notify_budget(
         receipt_id=receipt_id,
         title="Bütçe Limiti Aşıldı!",
         message=(
-            f'"{cat_label}" kategorisinde aylık ₺{limit:,.2f} limitini '
-            f'₺{overflow:,.2f} aştınız. Toplam harcama: ₺{total_spent:,.2f}.'
+            f'"{cat_label}" kategorisinde aylık ₺{tr_number(limit)} limitini '
+            f'₺{tr_number(overflow)} aştınız. Toplam harcama: ₺{tr_number(total_spent)}.'
         ),
     )
     db.add(notif)
@@ -143,7 +144,7 @@ async def check_and_notify_budget(
                 send_push(
                     token=push_token,
                     title="⚠️ Bütçe Limiti Aşıldı!",
-                    body=f'"{cat_label}" kategorisinde ₺{limit:,.0f} limitini ₺{overflow:,.0f} aştınız.',
+                    body=f'"{cat_label}" kategorisinde ₺{tr_number(limit, 0)} limitini ₺{tr_number(overflow, 0)} aştınız.',
                     data={"type": "budget_exceeded", "category": category},
                 )
             )

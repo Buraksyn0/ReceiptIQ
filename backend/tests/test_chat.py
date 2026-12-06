@@ -64,3 +64,33 @@ async def test_opening_insight_with_receipts_uses_mocked_openai(client, db_sessi
         result = await generate_opening_insight(db=db_session, user_id=user_id)
 
     assert result == "Test mesajı: market harcaman var!"
+
+
+# ── Tutarlar Türkçe biçimde olmalı (₺1.000,00; ₺1,000.00 değil) ─────────────
+
+async def test_analytics_context_formats_amounts_in_turkish(client, db_session, test_user):
+    """Asistan bağlamdaki yazımı aynen kopyalar; bağlam Türkçe biçimde olmalı."""
+    from app.services.chat import _build_analytics_context
+
+    auth_headers = {"Authorization": f"Bearer {test_user['token']}"}
+    me_res = await client.get("/api/v1/users/me", headers=auth_headers)
+    user_id = uuid.UUID(me_res.json()["id"])
+    await client.post(
+        "/api/v1/receipts/",
+        json={"merchant_name": "Starbucks", "total_amount": 1234.5, "category": "food"},
+        headers=auth_headers,
+    )
+
+    context = await _build_analytics_context(db_session, user_id)
+
+    assert "₺1.234,50" in context
+    assert "1,234.50" not in context
+
+
+def test_vector_search_results_format_amounts_in_turkish():
+    from app.services.chat import _build_sources_text, _format_rag_context
+
+    receipts = [{"merchant_name": "Zara", "amount": 5000, "date": "2026-12-01", "category": "clothing"}]
+
+    assert "₺5.000,00" in _format_rag_context(receipts)
+    assert "₺5.000,00" in _build_sources_text(receipts)

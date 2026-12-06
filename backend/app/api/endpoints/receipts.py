@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, delete
 from sqlalchemy.orm import selectinload
 
+from app.core.formatting import tr_number
 from app.api import deps
 from app.models.user import User
 from app.models.receipt import Receipt
@@ -150,9 +151,9 @@ async def export_receipts_pdf(
     card_w = (210 - 28 - 8) / 3
     x_start = 14
     cards = [
-        ("Toplam Gelir", f"TL {total_income:,.2f}",  (0, 200, 83)),
-        ("Toplam Gider", f"TL {total_expense:,.2f}", (255, 82, 82)),
-        ("Net Bakiye",   f"TL {balance:,.2f}",        (108, 99, 255)),
+        ("Toplam Gelir", f"TL {tr_number(total_income)}",  (0, 200, 83)),
+        ("Toplam Gider", f"TL {tr_number(total_expense)}", (255, 82, 82)),
+        ("Net Bakiye",   f"TL {tr_number(balance)}",        (108, 99, 255)),
     ]
     for i, (label, value, color) in enumerate(cards):
         x = x_start + i * (card_w + 4)
@@ -195,7 +196,7 @@ async def export_receipts_pdf(
         merchant = _ascii((r.merchant_name or "-"))[:28]
         category = _ascii((r.category or "-"))[:18]
         tur = "Gelir" if is_income else "Gider"
-        amount = f"{'+'if is_income else '-'}TL {float(r.total_amount or 0):,.2f}"
+        amount = f"{'+'if is_income else '-'}TL {tr_number(float(r.total_amount or 0))}"
 
         bg = (255, 255, 255) if idx % 2 == 0 else (247, 248, 255)
         pdf.set_fill_color(*bg)

@@ -14,6 +14,7 @@ import logging
 
 import httpx
 
+from app.core.formatting import tr_number
 from app.core.config import settings
 
 log = logging.getLogger(__name__)
@@ -43,15 +44,15 @@ async def send_budget_exceeded_email(
         <table style="width: 100%; border-collapse: collapse; margin-top: 12px;">
           <tr>
             <td style="padding: 8px; color: #666;">Bütçe Limiti</td>
-            <td style="padding: 8px; font-weight: bold; text-align: right;">₺{limit:,.2f}</td>
+            <td style="padding: 8px; font-weight: bold; text-align: right;">₺{tr_number(limit)}</td>
           </tr>
           <tr style="background: #fff;">
             <td style="padding: 8px; color: #666;">Toplam Harcama</td>
-            <td style="padding: 8px; font-weight: bold; text-align: right; color: #e74c3c;">₺{spent:,.2f}</td>
+            <td style="padding: 8px; font-weight: bold; text-align: right; color: #e74c3c;">₺{tr_number(spent)}</td>
           </tr>
           <tr>
             <td style="padding: 8px; color: #666;">Aşım Miktarı</td>
-            <td style="padding: 8px; font-weight: bold; text-align: right; color: #e74c3c;">₺{overflow:,.2f}</td>
+            <td style="padding: 8px; font-weight: bold; text-align: right; color: #e74c3c;">₺{tr_number(overflow)}</td>
           </tr>
         </table>
         <p style="font-size: 13px; color: #888; margin-top: 16px;">
@@ -88,7 +89,7 @@ async def send_anomaly_email(
           </tr>
           <tr style="background: #fff;">
             <td style="padding: 8px; color: #666;">Tutar</td>
-            <td style="padding: 8px; font-weight: bold; text-align: right; color: #e74c3c;">₺{amount:,.2f}</td>
+            <td style="padding: 8px; font-weight: bold; text-align: right; color: #e74c3c;">₺{tr_number(amount)}</td>
           </tr>
           <tr>
             <td style="padding: 8px; color: #666;">Tarih</td>

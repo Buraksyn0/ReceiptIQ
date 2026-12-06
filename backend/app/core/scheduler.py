@@ -16,6 +16,7 @@ from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from apscheduler.triggers.cron import CronTrigger
 from sqlalchemy import select, func
 
+from app.core.formatting import tr_number
 from app.db.session import AsyncSessionLocal
 from app.models.recurring import RecurringTransaction
 from app.models.receipt import Receipt
@@ -233,9 +234,9 @@ async def send_weekly_summary():
                         trend = f"geçen haftadan %{abs(change):.0f} az"
                     else:
                         trend = "geçen haftayla aynı"
-                    body = f"Bu hafta {this_total:,.0f}₺ harcadın — {trend} 📊"
+                    body = f"Bu hafta {tr_number(this_total, 0)}₺ harcadın — {trend} 📊"
                 else:
-                    body = f"Bu hafta toplam {this_total:,.0f}₺ harcadın 📊"
+                    body = f"Bu hafta toplam {tr_number(this_total, 0)}₺ harcadın 📊"
 
                 messages.append({
                     "to": user.push_token,
