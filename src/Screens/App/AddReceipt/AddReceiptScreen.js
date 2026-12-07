@@ -1,9 +1,9 @@
-import React, { useState, useContext, useMemo } from 'react';
+import React, { useState, useContext, useMemo, useRef } from 'react';
 import { s, vs, ms } from '../../../Constants/Responsive';
 import {
   View, Text, TextInput, TouchableOpacity,
   ActivityIndicator, Alert, StyleSheet, Platform, Modal, Pressable,
-  FlatList, KeyboardAvoidingView, TouchableWithoutFeedback, Keyboard
+  FlatList, TouchableWithoutFeedback, Keyboard, ScrollView
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import DateTimePicker from '@react-native-community/datetimepicker';
@@ -14,6 +14,7 @@ import { AuthContext } from '../../../Context/AuthContext';
 import { CATEGORIES } from '../../../Constants/Categories';
 import { useCurrency } from '../../../Context/CurrencyContext';
 import * as Haptics from 'expo-haptics';
+import KeyboardAvoider from '../../../Components/KeyboardAvoider';
 
 function AddReceiptScreen({ navigation }) {
   const { userToken } = useContext(AuthContext);
@@ -34,6 +35,12 @@ function AddReceiptScreen({ navigation }) {
 
   const [showDatePicker, setShowDatePicker] = useState(false);
   const [loading, setLoading] = useState(false);
+
+  // Form artık kaydırılabilir; klavye açılınca alt kısım (tutar, tarih, Kaydet) görünür kalsın
+  const scrollRef = useRef(null);
+  const scrollFormIntoView = () => {
+    setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 250);
+  };
 
   const onDateChange = (event, selectedDate) => {
     if (Platform.OS === 'android') setShowDatePicker(false);
@@ -118,7 +125,7 @@ function AddReceiptScreen({ navigation }) {
 
   return (
     <SafeAreaView style={styles.container}>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ flex: 1 }}>
+      <KeyboardAvoider style={{ flex: 1 }}>
         <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
           <View style={{ flex: 1 }}>
             
@@ -130,7 +137,13 @@ function AddReceiptScreen({ navigation }) {
               <View style={{ width: 40 }} />
             </View>
 
-            <View style={styles.content}>
+            <ScrollView
+              ref={scrollRef}
+              style={{ flex: 1 }}
+              contentContainerStyle={styles.content}
+              keyboardShouldPersistTaps="handled"
+              showsVerticalScrollIndicator={false}
+            >
               <View style={styles.typeSelector}>
                 <TouchableOpacity style={[styles.typeBtn, type === 'expense' && styles.activeExpense]} onPress={() => setType('expense')}>
                   <Ionicons name="arrow-up-circle" size={20} color={type === 'expense' ? '#fff' : '#8E8E93'} />
@@ -173,13 +186,13 @@ function AddReceiptScreen({ navigation }) {
                 <Text style={styles.label}>Açıklama / Mağaza</Text>
                 <View style={styles.inputWrapper}>
                   <Ionicons name="briefcase-outline" size={20} color="#6C757D" style={styles.inputIcon} />
-                  <TextInput style={styles.input} placeholder="Örn: Starbucks, Migros..." placeholderTextColor="#ADB5BD" value={merchantName} onChangeText={setMerchantName} />
+                  <TextInput style={styles.input} placeholder="Örn: Starbucks, Migros..." placeholderTextColor="#ADB5BD" value={merchantName} onChangeText={setMerchantName} onFocus={scrollFormIntoView} />
                 </View>
 
                 <Text style={styles.label}>Tutar ({currencySymbol})</Text>
                 <View style={styles.inputWrapper}>
                   <Text style={styles.currencyPrefix}>{currencySymbol}</Text>
-                  <TextInput style={[styles.input, { fontWeight: '700', fontSize: 20 }]} placeholder="0,00" placeholderTextColor="#ADB5BD" keyboardType="decimal-pad" value={amountDisplay} onChangeText={handleAmountChange} />
+                  <TextInput style={[styles.input, { fontWeight: '700', fontSize: 20 }]} placeholder="0,00" placeholderTextColor="#ADB5BD" onFocus={scrollFormIntoView} keyboardType="decimal-pad" value={amountDisplay} onChangeText={handleAmountChange} />
                 </View>
 
                 <Text style={styles.label}>Tarih</Text>
@@ -192,7 +205,7 @@ function AddReceiptScreen({ navigation }) {
               <TouchableOpacity style={styles.saveBtn} onPress={handleSave} disabled={loading}>
                 {loading ? <ActivityIndicator color="#fff" /> : <Text style={styles.saveBtnText}>Kaydet</Text>}
               </TouchableOpacity>
-            </View>
+            </ScrollView>
 
             {/* BOTTOM SHEET */}
             <Modal visible={showCatModal} transparent animationType="slide" onRequestClose={() => setShowCatModal(false)}>
@@ -258,7 +271,7 @@ function AddReceiptScreen({ navigation }) {
 
           </View>
         </TouchableWithoutFeedback>
-      </KeyboardAvoidingView>
+      </KeyboardAvoider>
     </SafeAreaView>
   );
 }

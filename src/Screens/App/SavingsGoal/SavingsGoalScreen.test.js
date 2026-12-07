@@ -1,5 +1,6 @@
 import React from 'react';
 import { Alert } from 'react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { render, fireEvent, waitFor } from '@testing-library/react-native';
 import SavingsGoalScreen from './SavingsGoalScreen';
 import { AuthContext } from '../../../Context/AuthContext';
@@ -27,6 +28,8 @@ jest.mock('expo-haptics', () => ({
   NotificationFeedbackType: { Success: 'success', Error: 'error' },
 }));
 
+const SAFE_AREA_METRICS = { frame: { x: 0, y: 0, width: 0, height: 0 }, insets: { top: 0, left: 0, right: 0, bottom: 0 } };
+
 function mockFetchByUrlAndMethod(handlers) {
   return jest.fn((url, options = {}) => {
     const method = options.method || 'GET';
@@ -42,9 +45,11 @@ async function renderScreen(fetchHandlers, navigationOverrides) {
   global.fetch = mockFetchByUrlAndMethod(fetchHandlers);
   const navigation = { goBack: jest.fn(), navigate: jest.fn(), ...navigationOverrides };
   const rendered = await render(
-    <AuthContext.Provider value={{ userToken: 'sahte-token' }}>
-      <SavingsGoalScreen navigation={navigation} />
-    </AuthContext.Provider>
+    <SafeAreaProvider initialMetrics={SAFE_AREA_METRICS}>
+      <AuthContext.Provider value={{ userToken: 'sahte-token' }}>
+        <SavingsGoalScreen navigation={navigation} />
+      </AuthContext.Provider>
+    </SafeAreaProvider>
   );
   return { navigation, ...rendered };
 }
@@ -104,9 +109,11 @@ test('yeni hedef oluşturma akışı doğru POST body ile istek atmalı', async 
   });
 
   const { getByText, getByPlaceholderText } = await render(
-    <AuthContext.Provider value={{ userToken: 'sahte-token' }}>
-      <SavingsGoalScreen navigation={{ goBack: jest.fn(), navigate: jest.fn() }} />
-    </AuthContext.Provider>
+    <SafeAreaProvider initialMetrics={SAFE_AREA_METRICS}>
+      <AuthContext.Provider value={{ userToken: 'sahte-token' }}>
+        <SavingsGoalScreen navigation={{ goBack: jest.fn(), navigate: jest.fn() }} />
+      </AuthContext.Provider>
+    </SafeAreaProvider>
   );
 
   await waitFor(() => expect(getByText('Henüz hedef yok')).toBeTruthy());
@@ -149,9 +156,11 @@ test('hedefi sil onaylanınca DELETE isteği atmalı', async () => {
   });
 
   const { getByText } = await render(
-    <AuthContext.Provider value={{ userToken: 'sahte-token' }}>
-      <SavingsGoalScreen navigation={{ goBack: jest.fn(), navigate: jest.fn() }} />
-    </AuthContext.Provider>
+    <SafeAreaProvider initialMetrics={SAFE_AREA_METRICS}>
+      <AuthContext.Provider value={{ userToken: 'sahte-token' }}>
+        <SavingsGoalScreen navigation={{ goBack: jest.fn(), navigate: jest.fn() }} />
+      </AuthContext.Provider>
+    </SafeAreaProvider>
   );
 
   await waitFor(() => expect(getByText('Tatil Fonu')).toBeTruthy());
@@ -172,3 +181,4 @@ test('sohbet FAB butonuna basınca SavingsGoalChat ekranına gidilmeli', async (
   await fireEvent.press(getByTestId('savings-goal-chat-fab'));
   expect(navigation.navigate).toHaveBeenCalledWith('SavingsGoalChat');
 });
+

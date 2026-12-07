@@ -13,8 +13,7 @@ import {
   Pressable,
   FlatList,
   Platform,
-  KeyboardAvoidingView,
-} from 'react-native';
+  } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { StackActions } from '@react-navigation/native';
@@ -26,6 +25,7 @@ import { AuthContext } from '../../../Context/AuthContext';
 import { CATEGORIES } from '../../../Constants/Categories';
 import { useCurrency } from '../../../Context/CurrencyContext';
 import { useDateFormat } from '../../../Context/DateFormatContext';
+import KeyboardAvoider from '../../../Components/KeyboardAvoider';
 
 const POLL_INTERVAL_MS = 1500;
 const MAX_POLL_ATTEMPTS = 40; // 60 sn timeout
@@ -254,8 +254,7 @@ function ReviewReceiptScreen({ navigation, route }) {
 
   return (
     <SafeAreaView style={styles.container}>
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      <KeyboardAvoider
         style={{ flex: 1 }}
       >
         <View style={styles.header}>
@@ -502,7 +501,7 @@ function ReviewReceiptScreen({ navigation, route }) {
             onChange={onDateChange}
           />
         )}
-      </KeyboardAvoidingView>
+      </KeyboardAvoider>
     </SafeAreaView>
   );
 }

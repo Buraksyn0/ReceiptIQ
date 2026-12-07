@@ -1,7 +1,7 @@
 import React, { useState, useContext, useCallback, useMemo } from 'react';
 import {
   View, Text, TouchableOpacity, ScrollView,
-  Modal, Pressable, TextInput, KeyboardAvoidingView, Platform,
+  Modal, Pressable, TextInput, Platform,
   ActivityIndicator, Alert, Switch, StyleSheet,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -9,6 +9,7 @@ import { Swipeable } from 'react-native-gesture-handler';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
 import DateTimePicker from '@react-native-community/datetimepicker';
+import { useBottomInset } from '../../../Constants/Insets';
 import * as Haptics from 'expo-haptics';
 
 import Colors from '../../../Constants/Colors';
@@ -19,6 +20,7 @@ import { AuthContext } from '../../../Context/AuthContext';
 import { useTheme } from '../../../Context/ThemeContext';
 import { useCurrency } from '../../../Context/CurrencyContext';
 import { formatTR } from '../../../Constants/Formatters';
+import KeyboardAvoider from '../../../Components/KeyboardAvoider';
 
 const FREQUENCIES = [
   { id: 'daily',   label: 'Günlük',   icon: 'today-outline' },
@@ -28,6 +30,7 @@ const FREQUENCIES = [
 ];
 
 function RecurringScreen({ navigation }) {
+  const bottomInset = useBottomInset();
   const { userToken } = useContext(AuthContext);
   const { colors } = useTheme();
   const { currencySymbol, convertAmount } = useCurrency();
@@ -310,7 +313,7 @@ function RecurringScreen({ navigation }) {
 
       {/* EKLE MODALI */}
       <Modal visible={modalVisible} transparent animationType="slide" onRequestClose={closeModal}>
-        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ flex: 1 }}>
+        <KeyboardAvoider style={{ flex: 1 }}>
           <Pressable style={styles.overlay} onPress={closeModal}>
             <Pressable onPress={() => {}} style={styles.sheet}>
               <View style={styles.dragHandle} />
@@ -454,11 +457,11 @@ function RecurringScreen({ navigation }) {
                   }
                 </TouchableOpacity>
 
-                <View style={{ height: vs(30) }} />
+                <View style={{ height: vs(30) + bottomInset }} />
               </ScrollView>
             </Pressable>
           </Pressable>
-        </KeyboardAvoidingView>
+        </KeyboardAvoider>
       </Modal>
     </SafeAreaView>
   );

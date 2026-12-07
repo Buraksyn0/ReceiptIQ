@@ -3,7 +3,7 @@ import * as Haptics from 'expo-haptics';
 import * as ImagePicker from 'expo-image-picker';
 import {
   View, Text, TouchableOpacity, ScrollView,
-  Switch, Alert, Modal, Pressable, TextInput, KeyboardAvoidingView, Platform, Image,
+  Switch, Alert, Modal, Pressable, TextInput, Platform, Image,
   useWindowDimensions,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -22,6 +22,7 @@ import { useBiometric } from '../../../Context/BiometricContext';
 import { useDateFormat, DATE_FORMATS } from '../../../Context/DateFormatContext';
 import createStyles from './SettingsStyles';
 import { s, vs, ms } from '../../../Constants/Responsive';
+import KeyboardAvoider from '../../../Components/KeyboardAvoider';
 
 function SettingItem({ icon, label, color, onPress, isToggle, value, onToggle, styles, colors, rightLabel }) {
   return (
@@ -486,7 +487,7 @@ function EditProfileModal({ visible, onClose, user, userToken, apiBaseUrl, t, co
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ flex: 1 }}>
+      <KeyboardAvoider style={{ flex: 1 }}>
         <Pressable
           style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' }}
           onPress={onClose}
@@ -579,7 +580,7 @@ function EditProfileModal({ visible, onClose, user, userToken, apiBaseUrl, t, co
             </ScrollView>
           </Pressable>
         </Pressable>
-      </KeyboardAvoidingView>
+      </KeyboardAvoider>
     </Modal>
   );
 }
@@ -678,8 +679,7 @@ function ChangePasswordModal({ visible, onClose, userEmail, userToken, t, colors
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={handleClose}>
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      <KeyboardAvoider
         style={{ flex: 1 }}
       >
         <Pressable
@@ -741,7 +741,7 @@ function ChangePasswordModal({ visible, onClose, userEmail, userToken, t, colors
             </View>
           </Pressable>
         </Pressable>
-      </KeyboardAvoidingView>
+      </KeyboardAvoider>
     </Modal>
   );
 }

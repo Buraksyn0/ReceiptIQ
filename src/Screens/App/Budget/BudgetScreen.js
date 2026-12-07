@@ -1,7 +1,7 @@
 import React, { useState, useContext, useCallback } from 'react';
 import {
   View, Text, TouchableOpacity, ScrollView,
-  Modal, Pressable, TextInput, KeyboardAvoidingView, Platform, ActivityIndicator, Alert
+  Modal, Pressable, TextInput, Platform, ActivityIndicator, Alert
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Swipeable } from 'react-native-gesture-handler';
@@ -16,8 +16,11 @@ import { useCurrency } from '../../../Context/CurrencyContext';
 import { formatTR } from '../../../Constants/Formatters';
 import * as Haptics from 'expo-haptics';
 import { s, vs, ms } from '../../../Constants/Responsive';
+import KeyboardAvoider from '../../../Components/KeyboardAvoider';
+import { useBottomInset } from '../../../Constants/Insets';
 
 function BudgetScreen({ navigation }) {
+  const bottomInset = useBottomInset();
   const { userToken } = useContext(AuthContext);
   const { currencySymbol, convertAmount } = useCurrency();
   
@@ -278,8 +281,7 @@ function BudgetScreen({ navigation }) {
 
       {/* BÜTÇE EKLEME MODALI */}
       <Modal visible={isModalVisible} transparent animationType="slide" onRequestClose={closeModal}>
-        <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        <KeyboardAvoider
           style={{ flex: 1 }}
         >
           <Pressable style={styles.modalOverlay} onPress={closeModal}>
@@ -342,9 +344,10 @@ function BudgetScreen({ navigation }) {
               >
                 <Text style={styles.saveBtnText}>Limiti Kaydet</Text>
               </TouchableOpacity>
+              <View style={{ height: bottomInset }} />
             </Pressable>
           </Pressable>
-        </KeyboardAvoidingView>
+        </KeyboardAvoider>
       </Modal>
     </SafeAreaView>
   );

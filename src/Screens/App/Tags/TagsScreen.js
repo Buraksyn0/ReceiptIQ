@@ -2,7 +2,7 @@ import React, { useState, useContext, useCallback, useMemo, useEffect } from 're
 import {
   View, Text, TouchableOpacity, ScrollView,
   TextInput, Modal, ActivityIndicator, Alert, StyleSheet,
-  KeyboardAvoidingView, Platform, Keyboard, Pressable,
+  Platform, Keyboard, Pressable,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -11,6 +11,7 @@ import { useTheme } from '../../../Context/ThemeContext';
 import Colors from '../../../Constants/Colors';
 import { apiUrl } from '../../../Constants/Config';
 import { s, vs, ms } from '../../../Constants/Responsive';
+import KeyboardAvoider from '../../../Components/KeyboardAvoider';
 
 const PRESET_COLORS = [
   '#008080', '#00A878', '#3B82F6', '#8B5CF6',
@@ -178,9 +179,8 @@ export default function TagsScreen({ navigation }) {
 
       {/* ETİKET MODAL (Oluştur / Düzenle) */}
       <Modal visible={modalVisible} transparent animationType="slide">
-        <KeyboardAvoidingView
+        <KeyboardAvoider
           style={{ flex: 1 }}
-          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         >
           <Pressable style={styles.modalOverlay} onPress={() => { Keyboard.dismiss(); closeModal(); }}>
             <Pressable onPress={() => {}}>
@@ -246,7 +246,7 @@ export default function TagsScreen({ navigation }) {
               </View>
             </Pressable>
           </Pressable>
-        </KeyboardAvoidingView>
+        </KeyboardAvoider>
       </Modal>
     </SafeAreaView>
   );

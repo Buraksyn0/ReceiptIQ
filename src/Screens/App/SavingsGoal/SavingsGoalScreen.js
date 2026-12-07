@@ -1,10 +1,10 @@
 import React, { useState, useContext, useCallback, useMemo } from 'react';
 import {
   View, Text, TouchableOpacity, ScrollView,
-  Modal, TextInput, KeyboardAvoidingView, Platform,
+  Modal, TextInput, Platform,
   ActivityIndicator, Alert, StyleSheet, Keyboard, Pressable,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
 import DateTimePicker from '@react-native-community/datetimepicker';
@@ -17,11 +17,15 @@ import { AuthContext } from '../../../Context/AuthContext';
 import { useTheme } from '../../../Context/ThemeContext';
 import { useCurrency } from '../../../Context/CurrencyContext';
 import { formatTR } from '../../../Constants/Formatters';
+import KeyboardAvoider from '../../../Components/KeyboardAvoider';
 
 export default function SavingsGoalScreen({ navigation }) {
   const { userToken } = useContext(AuthContext);
   const { colors } = useTheme();
   const { currencySymbol, convertAmount } = useCurrency();
+  // Tam ekran (edge-to-edge) Android'de sistem gezinme çubuğu içeriğin üstüne biner;
+  // sabit konumlu düğme ve pencere alt boşluğu bu kadar yukarı alınmalı
+  const insets = useSafeAreaInsets();
 
   const [progress, setProgress] = useState(null); // { goal, saved_amount, progress_percent }
   const [loading, setLoading] = useState(true);
@@ -374,7 +378,7 @@ export default function SavingsGoalScreen({ navigation }) {
       )}
 
       {/* FAB BUTONLARI */}
-      <View style={styles.fabGroup}>
+      <View style={[styles.fabGroup, { bottom: vs(32) + insets.bottom }]}>
         <TouchableOpacity testID="savings-goal-chat-fab" style={styles.fab} onPress={() => navigation.navigate('SavingsGoalChat')}>
           <Ionicons name="chatbubble-ellipses" size={24} color="#fff" />
         </TouchableOpacity>
@@ -382,9 +386,9 @@ export default function SavingsGoalScreen({ navigation }) {
 
       {/* MODAL */}
       <Modal visible={modalVisible} animationType="slide" transparent>
-        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
+        <KeyboardAvoider style={{ flex: 1 }}>
           <Pressable style={styles.overlay} onPress={Keyboard.dismiss}>
-            <Pressable style={[styles.sheet, { backgroundColor: colors.card }]} onPress={() => {}}>
+            <Pressable style={[styles.sheet, { backgroundColor: colors.card, paddingBottom: vs(40) + insets.bottom }]} onPress={() => {}}>
               <Text style={[styles.sheetTitle, { color: colors.textMain }]}>
                 {goal ? 'Hedefi Düzenle' : 'Yeni Hedef'}
               </Text>
@@ -458,7 +462,7 @@ export default function SavingsGoalScreen({ navigation }) {
               </View>
             </Pressable>
           </Pressable>
-        </KeyboardAvoidingView>
+        </KeyboardAvoider>
       </Modal>
 
 
