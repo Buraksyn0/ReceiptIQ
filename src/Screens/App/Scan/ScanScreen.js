@@ -22,6 +22,7 @@ import Colors from '../../../Constants/Colors';
 import { apiUrl } from '../../../Constants/Config';
 import { AuthContext } from '../../../Context/AuthContext';
 import { s, vs, ms } from '../../../Constants/Responsive';
+import { useInsets } from '../../../Constants/Insets';
 
 /**
  * ScanScreen
@@ -38,6 +39,7 @@ function ScanScreen() {
   const [permission, requestPermission] = useCameraPermissions();
   const cameraRef = useRef(null);
   const tabBarHeight = useBottomTabBarHeight();
+  const insets = useInsets();
 
   const [flashOn, setFlashOn] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -198,7 +200,7 @@ function ScanScreen() {
       />
 
       {/* Üst overlay — geri butonu + başlık + flash */}
-      <SafeAreaView style={styles.topOverlay}>
+      <View style={[styles.topOverlay, { paddingTop: insets.top + vs(8) }]}>
         <View style={styles.topRow}>
           <TouchableOpacity
             style={styles.flashBtn}
@@ -218,17 +220,17 @@ function ScanScreen() {
             />
           </TouchableOpacity>
         </View>
-      </SafeAreaView>
 
-      {/* İpucu kartı */}
-      {!busy && (
+        {/* İpucu kartı: başlığın altında, akışın içinde (üst üste binmesin) */}
+        {!busy && (
         <View pointerEvents="none" style={styles.tipCard}>
           <Ionicons name="information-circle-outline" size={15} color="rgba(255,255,255,0.85)" style={{ marginRight: 6 }} />
           <Text style={styles.tipText}>
             En iyi sonuç için fişi düz tutun, iyi aydınlatın ve tüm yazıların çerçevede olduğundan emin olun.
           </Text>
         </View>
-      )}
+        )}
+      </View>
 
       {/* Tarama çerçevesi (görsel rehber) */}
       <View pointerEvents="none" style={styles.frameContainer}>
@@ -236,7 +238,7 @@ function ScanScreen() {
       </View>
 
       {/* Alt kontroller */}
-      <SafeAreaView style={styles.bottomOverlay}>
+      <View style={[styles.bottomOverlay, { paddingBottom: insets.bottom + vs(16) }]}>
         <View style={styles.controls}>
           <TouchableOpacity
             testID="scan-gallery-button"
@@ -278,7 +280,7 @@ function ScanScreen() {
             Manuel giriş için sağdaki kalem ikonuna tıklayın
           </Text>
         )}
-      </SafeAreaView>
+      </View>
     </View>
   );
 }
@@ -418,17 +420,13 @@ const styles = StyleSheet.create({
     marginTop: vs(28),
   },
   tipCard: {
-    position: 'absolute',
-    top: vs(120),
-    left: s(20),
-    right: s(20),
+    marginTop: vs(6),
     backgroundColor: 'rgba(0,0,0,0.55)',
     borderRadius: s(10),
     paddingHorizontal: s(12),
     paddingVertical: vs(8),
     flexDirection: 'row',
     alignItems: 'center',
-    zIndex: 10,
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.15)',
   },

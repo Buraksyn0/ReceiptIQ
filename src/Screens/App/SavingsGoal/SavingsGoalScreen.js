@@ -7,7 +7,7 @@ import {
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
-import DateTimePicker from '@react-native-community/datetimepicker';
+import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import * as Haptics from 'expo-haptics';
 
 import Colors from '../../../Constants/Colors';
@@ -55,6 +55,25 @@ export default function SavingsGoalScreen({ navigation }) {
   };
 
   const styles = useMemo(() => createStyles(colors), [colors]);
+
+  const openDatePicker = () => {
+    const initial = deadline || new Date();
+    if (Platform.OS === 'android') {
+      // Android'de bileşen ekranda kalırsa her yeniden çizimde pencere tekrar açılıyordu
+      // ("kapatamıyorum"); resmî yol komutla açıp kapanınca bırakmak
+      DateTimePickerAndroid.open({
+        value: initial,
+        mode: 'date',
+        minimumDate: new Date(),
+        onChange: (event, date) => {
+          if (event.type === 'set' && date) setDeadline(date);
+        },
+      });
+      return;
+    }
+    setTempDate(initial);
+    setShowDatePicker(v => !v);
+  };
 
   // --- API ---
   const fetchProgress = useCallback(async () => {
@@ -415,7 +434,7 @@ export default function SavingsGoalScreen({ navigation }) {
               <Text style={[styles.inputLabel, { color: colors.textSecondary }]}>Son Tarih (isteğe bağlı)</Text>
               <TouchableOpacity
                 style={[styles.input, styles.dateInput, { backgroundColor: colors.background, borderColor: colors.border }]}
-                onPress={() => { setTempDate(deadline || new Date()); setShowDatePicker(v => !v); }}
+                onPress={openDatePicker}
               >
                 <Ionicons name="calendar-outline" size={18} color={colors.textSecondary} />
                 <Text style={{ marginLeft: 8, color: deadline ? colors.textMain : colors.textSecondary }}>
@@ -428,7 +447,7 @@ export default function SavingsGoalScreen({ navigation }) {
                 )}
               </TouchableOpacity>
 
-              {showDatePicker && (
+              {showDatePicker && Platform.OS === 'ios' && (
                 <View style={{ borderRadius: 12, overflow: 'hidden', marginTop: 8, borderWidth: 1, borderColor: colors.border }}>
                   <DateTimePicker
                     value={tempDate}

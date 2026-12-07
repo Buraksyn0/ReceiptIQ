@@ -1,7 +1,8 @@
 import React from 'react';
-import { Alert } from 'react-native';
+import { Alert, Platform } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { render, fireEvent, waitFor } from '@testing-library/react-native';
+import { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
+import { render, fireEvent, waitFor, act } from '@testing-library/react-native';
 import SavingsGoalScreen from './SavingsGoalScreen';
 import { AuthContext } from '../../../Context/AuthContext';
 
@@ -22,6 +23,11 @@ jest.mock('@react-navigation/native', () => ({
       callback();
     }, []);
   },
+}));
+jest.mock('@react-native-community/datetimepicker', () => ({
+  __esModule: true,
+  default: () => null,
+  DateTimePickerAndroid: { open: jest.fn() },
 }));
 jest.mock('expo-haptics', () => ({
   notificationAsync: jest.fn(),
@@ -182,3 +188,35 @@ test('sohbet FAB butonuna basınca SavingsGoalChat ekranına gidilmeli', async (
   expect(navigation.navigate).toHaveBeenCalledWith('SavingsGoalChat');
 });
 
+
+test('Android: tarih alanına dokununca sistem takvimi açılmalı ve seçilen tarih alana yazılmalı', async () => {
+  jest.replaceProperty(Platform, 'OS', 'android');
+  const { getByText, queryByText } = await renderScreen({
+    'GET /goals/progress': { ok: true, json: () => Promise.resolve({ goal: null, saved_amount: 0, progress_percent: 0 }) },
+  });
+  await fireEvent.press(getByText('Hedef Oluştur'));
+
+  await fireEvent.press(getByText('Tarih seç'));
+
+  expect(DateTimePickerAndroid.open).toHaveBeenCalledTimes(1);
+  const { onChange } = DateTimePickerAndroid.open.mock.calls[0][0];
+
+  // Kullanıcı tarih seçince alan hemen güncellenmeli (ayrıca "Tamam"a basmaya gerek yok)
+  await act(async () => onChange({ type: 'set' }, new Date(2027, 2, 15)));
+  await waitFor(() => expect(queryByText('Tarih seç')).toBeNull());
+  expect(getByText(new Date(2027, 2, 15).toLocaleDateString('tr-TR'))).toBeTruthy();
+});
+
+test('Android: takvim iptal edilirse tarih değişmemeli', async () => {
+  jest.replaceProperty(Platform, 'OS', 'android');
+  const { getByText } = await renderScreen({
+    'GET /goals/progress': { ok: true, json: () => Promise.resolve({ goal: null, saved_amount: 0, progress_percent: 0 }) },
+  });
+  await fireEvent.press(getByText('Hedef Oluştur'));
+  await fireEvent.press(getByText('Tarih seç'));
+
+  const { onChange } = DateTimePickerAndroid.open.mock.calls.at(-1)[0];
+  await act(async () => onChange({ type: 'dismissed' }, undefined));
+
+  expect(getByText('Tarih seç')).toBeTruthy();
+});

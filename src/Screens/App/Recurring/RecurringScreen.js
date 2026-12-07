@@ -8,7 +8,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Swipeable } from 'react-native-gesture-handler';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
-import DateTimePicker from '@react-native-community/datetimepicker';
+import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import { useBottomInset } from '../../../Constants/Insets';
 import * as Haptics from 'expo-haptics';
 
@@ -67,6 +67,21 @@ function RecurringScreen({ navigation }) {
   };
 
   useFocusEffect(useCallback(() => { fetchItems(); }, []));
+
+  const openNextDatePicker = () => {
+    if (Platform.OS === 'android') {
+      // Android'de bileşen ekranda kalırsa pencere her yeniden çizimde tekrar açılıyordu
+      DateTimePickerAndroid.open({
+        value: nextDate,
+        mode: 'date',
+        onChange: (event, date) => {
+          if (event.type === 'set' && date) setNextDate(date);
+        },
+      });
+      return;
+    }
+    setShowDatePicker(true);
+  };
 
   const handleSave = async () => {
     if (!merchantName.trim() || !amount) return;
@@ -406,7 +421,7 @@ function RecurringScreen({ navigation }) {
 
                 {/* Sonraki Tarih */}
                 <Text style={styles.label}>İlk / Sonraki Tarih</Text>
-                <TouchableOpacity style={styles.dateBtn} onPress={() => setShowDatePicker(true)}>
+                <TouchableOpacity style={styles.dateBtn} onPress={openNextDatePicker}>
                   <Ionicons name="calendar-outline" size={20} color={Colors.primary} style={{ marginRight: 10 }} />
                   <Text style={styles.dateBtnText}>
                     {nextDate.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' })}
@@ -415,7 +430,7 @@ function RecurringScreen({ navigation }) {
                 </TouchableOpacity>
 
                 {/* Tarih Seçici Modal */}
-                <Modal visible={showDatePicker} transparent animationType="fade">
+                <Modal visible={showDatePicker && Platform.OS !== 'android'} transparent animationType="fade">
                   <Pressable
                     style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', alignItems: 'center' }}
                     onPress={() => setShowDatePicker(false)}

@@ -1,6 +1,6 @@
 import React from 'react';
 import { render, waitFor } from '@testing-library/react-native';
-import ReportsScreen from './ReportsScreen';
+import ReportsScreen, { fitBars } from './ReportsScreen';
 import { AuthContext } from '../../../Context/AuthContext';
 
 jest.mock('../../../Context/AuthContext', () => ({
@@ -89,4 +89,22 @@ test('hiç gider yoksa "Gider Yok" boş durumu gösterilmeli', async () => {
   // "Gider Yok" satırındaki tutar, pasta grafiğin iç çizim değeri (1) değil,
   // gerçek gider tutarı (0) olmalı — bkz. displayValue düzeltmesi.
   expect(getByText('₺0,00')).toBeTruthy();
+});
+
+
+describe('aylık grafik çubuk hesabı (fitBars)', () => {
+  test.each([230, 260, 280, 320, 380])(
+    '%i genişlikte 6 aylık çubuk ve boşluklar taşmadan sığmalı',
+    (width) => {
+      const { barWidth, spacing } = fitBars(width, 6);
+
+      // y ekseni (36) + iki kenar boşluğu (6+6) + 6 çubuk + 6 boşluk
+      expect(36 + 12 + 6 * (barWidth + spacing)).toBeLessThanOrEqual(width);
+      expect(barWidth).toBeGreaterThanOrEqual(10);
+    }
+  );
+
+  test('geniş ekranda çubuklar 32 pikseli geçmemeli', () => {
+    expect(fitBars(900, 6).barWidth).toBe(32);
+  });
 });

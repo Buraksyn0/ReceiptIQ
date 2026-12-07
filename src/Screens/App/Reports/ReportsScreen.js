@@ -17,6 +17,18 @@ import { useCurrency } from '../../../Context/CurrencyContext';
 import { CATEGORIES } from '../../../Constants/Categories';
 import { formatTR, formatShortTR } from '../../../Constants/Formatters';
 
+const CHART_Y_AXIS_WIDTH = 36;
+const CHART_EDGE_SPACING = 6;
+
+/** Verilen genişliğe `count` çubuğu tam sığdıracak çubuk genişliği ve boşluk. */
+export function fitBars(totalWidth, count) {
+  const usable = totalWidth - CHART_Y_AXIS_WIDTH - 2 * CHART_EDGE_SPACING - 4;
+  const slot = count > 0 ? usable / count : 46;
+  const barWidth = Math.max(10, Math.min(32, Math.floor(slot * 0.62)));
+  const spacing = Math.max(4, Math.floor(slot - barWidth));
+  return { barWidth, spacing };
+}
+
 function ReportsScreen({ navigation }) {
   const { userToken } = useContext(AuthContext);
   const { colors } = useTheme();
@@ -25,6 +37,7 @@ function ReportsScreen({ navigation }) {
   const [loading, setLoading] = useState(true);
   const [receipts, setReceipts] = useState([]);
   const [monthly, setMonthly] = useState(null);   // Faz 5: aylık veri
+  const [chartWidth, setChartWidth] = useState(0);  // aylık grafiğe ayrılan genişlik (ekrana göre)
 
   // Veriyi çek
   const fetchAll = async () => {
@@ -216,10 +229,24 @@ function ReportsScreen({ navigation }) {
                 </View>
               )}
             </View>
+            {/* Çubuk genişliği ve boşluk ekran genişliğine göre hesaplanır; sabit değerler dar
+                telefonlarda son ayı kesiyordu */}
+            <View
+              style={{ alignSelf: 'stretch' }}
+              onLayout={(e) => setChartWidth(e.nativeEvent.layout.width)}
+            >
+            {chartWidth > 0 && (() => {
+              const { barWidth, spacing } = fitBars(chartWidth, barData.length);
+              return (
             <BarChart
               data={barData}
-              barWidth={32}
-              spacing={14}
+              width={chartWidth}
+              yAxisLabelWidth={CHART_Y_AXIS_WIDTH}
+              initialSpacing={CHART_EDGE_SPACING}
+              endSpacing={CHART_EDGE_SPACING}
+              disableScroll
+              barWidth={barWidth}
+              spacing={spacing}
               roundedTop
               roundedBottom
               hideRules
@@ -230,6 +257,9 @@ function ReportsScreen({ navigation }) {
               maxValue={Math.max(...barData.map(d => d.value), 100) * 1.2}
               isAnimated
             />
+              );
+            })()}
+            </View>
           </View>
         )}
 
