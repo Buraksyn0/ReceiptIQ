@@ -157,7 +157,7 @@ function AddReceiptScreen({ navigation }) {
 
               <View style={styles.inputCard}>
                 
-                <Text style={styles.label}>Kategori</Text>
+                <Text style={styles.label}>KATEGORİ</Text>
                 <TouchableOpacity style={styles.categoryTrigger} onPress={() => setShowCatModal(true)}>
                   <View style={styles.triggerLeft}>
                     <View style={[styles.triggerIconBox, { backgroundColor: selectedCat.color + '15' }]}>
@@ -183,19 +183,19 @@ function AddReceiptScreen({ navigation }) {
                   </View>
                 )}
 
-                <Text style={styles.label}>Açıklama / Mağaza</Text>
+                <Text style={styles.label}>AÇIKLAMA / MAĞAZA</Text>
                 <View style={styles.inputWrapper}>
                   <Ionicons name="briefcase-outline" size={20} color="#6C757D" style={styles.inputIcon} />
                   <TextInput style={styles.input} placeholder="Örn: Starbucks, Migros..." placeholderTextColor="#ADB5BD" value={merchantName} onChangeText={setMerchantName} onFocus={scrollFormIntoView} />
                 </View>
 
-                <Text style={styles.label}>Tutar ({currencySymbol})</Text>
+                <Text style={styles.label}>TUTAR ({currencySymbol})</Text>
                 <View style={styles.inputWrapper}>
                   <Text style={styles.currencyPrefix}>{currencySymbol}</Text>
                   <TextInput style={[styles.input, { fontWeight: '700', fontSize: 20 }]} placeholder="0,00" placeholderTextColor="#ADB5BD" onFocus={scrollFormIntoView} keyboardType="decimal-pad" value={amountDisplay} onChangeText={handleAmountChange} />
                 </View>
 
-                <Text style={styles.label}>Tarih</Text>
+                <Text style={styles.label}>TARİH</Text>
                 <TouchableOpacity style={styles.datePickerBtn} onPress={() => setShowDatePicker(true)}>
                   <Ionicons name="calendar-outline" size={22} color={Colors.primary} />
                   <Text style={styles.dateText}>{date.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' })}</Text>
@@ -289,7 +289,7 @@ const styles = StyleSheet.create({
   activeText: { color: '#fff', fontWeight: 'bold' },
   typeText: { marginLeft: s(8), color: '#4A5568', fontSize: ms(16), fontWeight: '600' },
   inputCard: { backgroundColor: '#fff', borderRadius: s(24), padding: s(24), marginBottom: vs(30), elevation: 5, shadowColor: '#000', shadowOpacity: 0.05 },
-  label: { fontSize: ms(13), color: '#718096', marginBottom: vs(12), fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.5 },
+  label: { fontSize: ms(13), color: '#718096', marginBottom: vs(12), fontWeight: '700', letterSpacing: 0.5 },
   categoryTrigger: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: '#EDF2F7', padding: s(12), borderRadius: s(16), borderWidth: 1, borderColor: '#E2E8F0', marginBottom: vs(20) },
   triggerLeft: { flexDirection: 'row', alignItems: 'center' },
   triggerIconBox: { width: s(36), height: s(36), borderRadius: s(12), alignItems: 'center', justifyContent: 'center', marginRight: s(12) },

@@ -122,7 +122,6 @@ export const styles = StyleSheet.create({
     fontSize: ms(13),
     fontWeight: '700',
     color: '#A0A3BD',
-    textTransform: 'uppercase',
     letterSpacing: 0.8,
     marginBottom: vs(10),
   },

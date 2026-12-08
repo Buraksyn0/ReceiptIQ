@@ -295,7 +295,7 @@ function RecurringScreen({ navigation }) {
           {/* AKTİF */}
           {activeItems.length > 0 && (
             <>
-              <Text style={styles.sectionTitle}>Aktif</Text>
+              <Text style={styles.sectionTitle}>AKTİF</Text>
               {activeItems.map(renderItem)}
             </>
           )}
@@ -303,7 +303,7 @@ function RecurringScreen({ navigation }) {
           {/* PASİF */}
           {passiveItems.length > 0 && (
             <>
-              <Text style={[styles.sectionTitle, { marginTop: vs(20) }]}>Pasif</Text>
+              <Text style={[styles.sectionTitle, { marginTop: vs(20) }]}>PASİF</Text>
               {passiveItems.map(renderItem)}
             </>
           )}
@@ -512,7 +512,7 @@ const createStyles = (colors) => StyleSheet.create({
   summaryCountNum: { fontSize: ms(26), fontWeight: '900', color: Colors.primary },
   summaryCountLabel: { fontSize: ms(11), color: colors.textSecondary, fontWeight: '600' },
 
-  sectionTitle: { fontSize: ms(13), fontWeight: '700', color: colors.textSecondary, marginBottom: vs(12), textTransform: 'uppercase', letterSpacing: 0.5 },
+  sectionTitle: { fontSize: ms(13), fontWeight: '700', color: colors.textSecondary, marginBottom: vs(12), letterSpacing: 0.5 },
 
   itemCard: {
     backgroundColor: colors.card, borderRadius: s(18), padding: s(16),

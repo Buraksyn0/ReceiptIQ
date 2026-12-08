@@ -497,7 +497,7 @@ function TransactionsScreen({ navigation }) {
                   {/* FİŞ FOTOĞRAFI */}
                   {detailImageUri && (
                     <View style={styles.photoSection}>
-                      <Text style={styles.photoSectionTitle}>Fiş Fotoğrafı</Text>
+                      <Text style={styles.photoSectionTitle}>FİŞ FOTOĞRAFI</Text>
                       <TouchableOpacity
                         style={styles.photoThumb}
                         onPress={() => setShowPhotoViewer(true)}
@@ -563,7 +563,7 @@ function TransactionsScreen({ navigation }) {
                   {/* ETİKETLER */}
                   <View style={styles.tagSection}>
                     <View style={styles.tagSectionHeader}>
-                      <Text style={styles.tagSectionTitle}>Etiketler</Text>
+                      <Text style={styles.tagSectionTitle}>ETİKETLER</Text>
                       <TouchableOpacity onPress={() => navigation.navigate('Tags')}>
                         <Text style={styles.tagManageLink}>Yönet</Text>
                       </TouchableOpacity>
@@ -634,7 +634,7 @@ function TransactionsScreen({ navigation }) {
             </View>
 
             <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: vs(20) }}>
-              <Text style={styles.filterSectionTitle}>İşlem Tipi</Text>
+              <Text style={styles.filterSectionTitle}>İŞLEM TİPİ</Text>
               <View style={[styles.filterOptions, { marginBottom: vs(25) }]}>
                 {[
                   { key: 'all', label: 'Tümü' },
@@ -653,7 +653,7 @@ function TransactionsScreen({ navigation }) {
                 ))}
               </View>
 
-              <Text style={styles.filterSectionTitle}>Tarihe Göre</Text>
+              <Text style={styles.filterSectionTitle}>TARİHE GÖRE</Text>
               <View style={[styles.filterOptions, { marginBottom: vs(25) }]}>
                 {[
                   { key: 'all', label: 'Tüm Zamanlar' },
@@ -675,7 +675,7 @@ function TransactionsScreen({ navigation }) {
 
               {userTags.length > 0 && (
                 <>
-                  <Text style={styles.filterSectionTitle}>Etikete Göre</Text>
+                  <Text style={styles.filterSectionTitle}>ETİKETE GÖRE</Text>
                   <View style={[styles.filterOptions, { marginBottom: vs(25) }]}>
                     <TouchableOpacity
                       style={[styles.filterChip, selectedTagFilter === null && styles.activeFilterChip]}
@@ -699,7 +699,7 @@ function TransactionsScreen({ navigation }) {
                 </>
               )}
 
-              <Text style={styles.filterSectionTitle}>Kategoriye Göre</Text>
+              <Text style={styles.filterSectionTitle}>KATEGORİYE GÖRE</Text>
               <View style={styles.filterOptions}>
                 <TouchableOpacity
                   style={[styles.filterChip, selectedFilterCat === 'all' && styles.activeFilterChip]}
@@ -800,7 +800,7 @@ const styles = StyleSheet.create({
   dragHandle: { width: s(40), height: vs(5), backgroundColor: '#E2E8F0', borderRadius: s(3), alignSelf: 'center', marginBottom: vs(15) },
   sheetHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: vs(20) },
   sheetTitle: { fontSize: ms(18), fontWeight: '800', color: '#1A202C' },
-  filterSectionTitle: { fontSize: ms(13), fontWeight: '700', color: '#A0A3BD', marginBottom: vs(12), textTransform: 'uppercase', letterSpacing: 0.8 },
+  filterSectionTitle: { fontSize: ms(13), fontWeight: '700', color: '#A0A3BD', marginBottom: vs(12), letterSpacing: 0.8 },
   filterOptions: { flexDirection: 'row', flexWrap: 'wrap', gap: s(10) },
   filterChip: { paddingHorizontal: s(16), paddingVertical: vs(10), borderRadius: s(20), borderWidth: 1, borderColor: '#E2E8F0', backgroundColor: '#F7FAFC' },
   activeFilterChip: { backgroundColor: Colors.primary, borderColor: Colors.primary },
@@ -911,7 +911,7 @@ const styles = StyleSheet.create({
   photoSection: { marginBottom: vs(16) },
   photoSectionTitle: {
     fontSize: ms(13), fontWeight: '700', color: '#A0A3BD',
-    textTransform: 'uppercase', letterSpacing: 0.8,
+    letterSpacing: 0.8,
     marginBottom: vs(10),
   },
   photoThumb: {
@@ -964,7 +964,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
     marginBottom: vs(10),
   },
-  tagSectionTitle: { fontSize: ms(13), fontWeight: '700', color: '#718096', textTransform: 'uppercase', letterSpacing: 0.6 },
+  tagSectionTitle: { fontSize: ms(13), fontWeight: '700', color: '#718096', letterSpacing: 0.6 },
   tagManageLink: { fontSize: ms(12), fontWeight: '600', color: Colors.primary },
   tagRow: { flexDirection: 'row', flexWrap: 'wrap', gap: s(7) },
   tagChipDetail: {

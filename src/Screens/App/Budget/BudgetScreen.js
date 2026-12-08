@@ -302,7 +302,7 @@ function BudgetScreen({ navigation }) {
                 keyboardShouldPersistTaps="handled"
                 showsVerticalScrollIndicator={false}
               >
-                <Text style={styles.inputLabel}>Kategori Seç</Text>
+                <Text style={styles.inputLabel}>KATEGORİ SEÇ</Text>
                 <View style={{ height: vs(60), marginBottom: vs(20) }}>
                   <ScrollView horizontal keyboardShouldPersistTaps="handled" showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: s(10), paddingRight: s(20) }}>
                     {CATEGORIES.map(cat => (
@@ -320,7 +320,7 @@ function BudgetScreen({ navigation }) {
 
                 {selectedCat === 'other' && (
                   <View style={{ marginBottom: vs(20) }}>
-                    <Text style={styles.inputLabel}>Özel Kategori Adı</Text>
+                    <Text style={styles.inputLabel}>ÖZEL KATEGORİ ADI</Text>
                     <View style={[styles.inputContainer, { marginBottom: 0, paddingVertical: vs(5) }]}>
                       <Ionicons name="pricetag-outline" size={20} color="#A0A3BD" style={{ marginRight: s(10) }} />
                       <TextInput
@@ -333,7 +333,7 @@ function BudgetScreen({ navigation }) {
                   </View>
                 )}
 
-                <Text style={styles.inputLabel}>Aylık Limit Tutarı</Text>
+                <Text style={styles.inputLabel}>AYLIK LİMİT TUTARI</Text>
                 <View style={styles.inputContainer}>
                   <Text style={styles.currencySymbol}>{currencySymbol}</Text>
                   <TextInput

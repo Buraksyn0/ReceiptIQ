@@ -323,7 +323,7 @@ function ReviewReceiptScreen({ navigation, route }) {
           </View>
 
           <View style={styles.card}>
-            <Text style={styles.label}>Kategori</Text>
+            <Text style={styles.label}>KATEGORİ</Text>
             <TouchableOpacity
               style={styles.catTrigger}
               onPress={() => setShowCatModal(true)}
@@ -346,7 +346,7 @@ function ReviewReceiptScreen({ navigation, route }) {
               <Ionicons name="chevron-down" size={20} color="#A0A3BD" />
             </TouchableOpacity>
 
-            <Text style={styles.label}>Mağaza / Açıklama</Text>
+            <Text style={styles.label}>MAĞAZA / AÇIKLAMA</Text>
             <View style={styles.input}>
               <Ionicons
                 name="briefcase-outline"
@@ -363,7 +363,7 @@ function ReviewReceiptScreen({ navigation, route }) {
               />
             </View>
 
-            <Text style={styles.label}>Tutar ({currencySymbol})</Text>
+            <Text style={styles.label}>TUTAR ({currencySymbol})</Text>
             <View style={styles.input}>
               <Text style={styles.currency}>{currencySymbol}</Text>
               <TextInput
@@ -376,7 +376,7 @@ function ReviewReceiptScreen({ navigation, route }) {
               />
             </View>
 
-            <Text style={styles.label}>Tarih</Text>
+            <Text style={styles.label}>TARİH</Text>
             <TouchableOpacity
               style={styles.input}
               onPress={() => setShowDatePicker(true)}
@@ -604,7 +604,6 @@ const styles = StyleSheet.create({
     fontSize: ms(12),
     color: '#718096',
     fontWeight: '700',
-    textTransform: 'uppercase',
     letterSpacing: 0.5,
     marginBottom: vs(10),
   },
