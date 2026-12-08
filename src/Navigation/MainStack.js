@@ -1,4 +1,5 @@
 import React from 'react';
+import { Platform } from 'react-native';
 import { createStackNavigator } from '@react-navigation/stack';
 import TabNavigator from './TabNavigator';
 import AddReceiptScreen from '../Screens/App/AddReceipt/AddReceiptScreen';
@@ -20,7 +21,12 @@ const Stack = createStackNavigator();
 
 function MainStack() {
   return (
-    <Stack.Navigator screenOptions={{ headerShown: false }}>
+    <Stack.Navigator
+      screenOptions={{ headerShown: false }}
+      // Android'de bu özellik açıkken geçiş sırasında eski sayfa yeni sayfanın üstüne çiziliyor,
+      // bir an donup aniden yeni sayfaya atlıyordu. iOS'ta sorun yok, orada açık kalıyor.
+      detachInactiveScreens={Platform.OS !== 'android'}
+    >
       {/* Alt menünün tamamı */}
       <Stack.Screen name="MainTabs" component={TabNavigator} />
       <Stack.Screen name="Reports" component={ReportsScreen} />
