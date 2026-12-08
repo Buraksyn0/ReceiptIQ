@@ -2,6 +2,9 @@ import { StyleSheet, Platform } from 'react-native';
 import Colors from '../../../Constants/Colors';
 import { s, vs, ms } from '../../../Constants/Responsive';
 
+// Açılır pencerenin alt boşluğu (kaydırılan içeriğin sonunda kullanılır)
+export const SHEET_BOTTOM_PADDING = Platform.OS === 'ios' ? vs(50) : vs(30);
+
 export const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#F7FAFC' },
   header: {
@@ -96,8 +99,9 @@ export const styles = StyleSheet.create({
     borderTopRightRadius: s(30),
     paddingHorizontal: s(20),
     paddingTop: vs(10),
-    paddingBottom: Platform.OS === 'ios' ? vs(50) : vs(30),
+    flexShrink: 1,
   },
+  sheetScroll: { flexGrow: 0, flexShrink: 1 },
   dragHandle: {
     width: s(40),
     height: vs(5),

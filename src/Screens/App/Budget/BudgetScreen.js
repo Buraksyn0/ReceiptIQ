@@ -11,16 +11,16 @@ import Colors from '../../../Constants/Colors';
 import { apiUrl } from '../../../Constants/Config';
 import { CATEGORIES } from '../../../Constants/Categories';
 import { AuthContext } from '../../../Context/AuthContext';
-import { styles } from './BudgetScreenStyle';
+import { styles, SHEET_BOTTOM_PADDING } from './BudgetScreenStyle';
 import { useCurrency } from '../../../Context/CurrencyContext';
 import { formatTR } from '../../../Constants/Formatters';
 import * as Haptics from 'expo-haptics';
 import { s, vs, ms } from '../../../Constants/Responsive';
 import KeyboardAvoider from '../../../Components/KeyboardAvoider';
-import { useBottomInset } from '../../../Constants/Insets';
+import { useInsets } from '../../../Constants/Insets';
 
 function BudgetScreen({ navigation }) {
-  const bottomInset = useBottomInset();
+  const insets = useInsets();
   const { userToken } = useContext(AuthContext);
   const { currencySymbol, convertAmount } = useCurrency();
   
@@ -284,7 +284,8 @@ function BudgetScreen({ navigation }) {
         <KeyboardAvoider
           style={{ flex: 1 }}
         >
-          <Pressable style={styles.modalOverlay} onPress={closeModal}>
+          {/* paddingTop: pencere ne kadar yukarı itilirse itilsin bildirim çubuğunun altında kalmasın */}
+          <Pressable style={[styles.modalOverlay, { paddingTop: insets.top + vs(8) }]} onPress={closeModal}>
             <Pressable onPress={() => {}} style={styles.bottomSheet}>
               <View style={styles.dragHandle} />
               <View style={styles.sheetHeader}>
@@ -294,57 +295,64 @@ function BudgetScreen({ navigation }) {
                 </TouchableOpacity>
               </View>
 
-              <Text style={styles.inputLabel}>Kategori Seç</Text>
-              <View style={{ height: vs(60), marginBottom: vs(20) }}>
-                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: s(10), paddingRight: s(20) }}>
-                  {CATEGORIES.map(cat => (
-                    <TouchableOpacity
-                      key={cat.id}
-                      style={[styles.catChip, selectedCat === cat.id && { backgroundColor: cat.color, borderColor: cat.color }]}
-                      onPress={() => setSelectedCat(cat.id)}
-                    >
-                      <Ionicons name={cat.icon} size={18} color={selectedCat === cat.id ? '#fff' : cat.color} style={{ marginRight: s(6) }} />
-                      <Text style={[styles.catChipText, selectedCat === cat.id && { color: '#fff' }]}>{cat.label}</Text>
-                    </TouchableOpacity>
-                  ))}
-                </ScrollView>
-              </View>
-
-              {selectedCat === 'other' && (
-                <View style={{ marginBottom: vs(20) }}>
-                  <Text style={styles.inputLabel}>Özel Kategori Adı</Text>
-                  <View style={[styles.inputContainer, { marginBottom: 0, paddingVertical: vs(5) }]}>
-                    <Ionicons name="pricetag-outline" size={20} color="#A0A3BD" style={{ marginRight: s(10) }} />
-                    <TextInput
-                      style={[styles.amountInput, { fontSize: ms(16), fontWeight: '600' }]}
-                      placeholder="Kategori adı..."
-                      value={customCategory}
-                      onChangeText={setCustomCategory}
-                    />
-                  </View>
-                </View>
-              )}
-
-              <Text style={styles.inputLabel}>Aylık Limit Tutarı</Text>
-              <View style={styles.inputContainer}>
-                <Text style={styles.currencySymbol}>{currencySymbol}</Text>
-                <TextInput
-                  style={styles.amountInput}
-                  placeholder="0,00"
-                  keyboardType="decimal-pad"
-                  value={amountDisplay}
-                  onChangeText={handleAmountChange}
-                />
-              </View>
-
-              <TouchableOpacity
-                style={[styles.saveBtn, (!selectedCat || !amount || (selectedCat === 'other' && !customCategory)) && styles.saveBtnDisabled]}
-                disabled={!selectedCat || !amount || (selectedCat === 'other' && !customCategory)}
-                onPress={handleSaveBudget}
+              {/* Klavye açıkken alan daralırsa başlık sabit kalır, form kaydırılır */}
+              <ScrollView
+                style={styles.sheetScroll}
+                contentContainerStyle={{ paddingBottom: SHEET_BOTTOM_PADDING + insets.bottom }}
+                keyboardShouldPersistTaps="handled"
+                showsVerticalScrollIndicator={false}
               >
-                <Text style={styles.saveBtnText}>Limiti Kaydet</Text>
-              </TouchableOpacity>
-              <View style={{ height: bottomInset }} />
+                <Text style={styles.inputLabel}>Kategori Seç</Text>
+                <View style={{ height: vs(60), marginBottom: vs(20) }}>
+                  <ScrollView horizontal keyboardShouldPersistTaps="handled" showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: s(10), paddingRight: s(20) }}>
+                    {CATEGORIES.map(cat => (
+                      <TouchableOpacity
+                        key={cat.id}
+                        style={[styles.catChip, selectedCat === cat.id && { backgroundColor: cat.color, borderColor: cat.color }]}
+                        onPress={() => setSelectedCat(cat.id)}
+                      >
+                        <Ionicons name={cat.icon} size={18} color={selectedCat === cat.id ? '#fff' : cat.color} style={{ marginRight: s(6) }} />
+                        <Text style={[styles.catChipText, selectedCat === cat.id && { color: '#fff' }]}>{cat.label}</Text>
+                      </TouchableOpacity>
+                    ))}
+                  </ScrollView>
+                </View>
+
+                {selectedCat === 'other' && (
+                  <View style={{ marginBottom: vs(20) }}>
+                    <Text style={styles.inputLabel}>Özel Kategori Adı</Text>
+                    <View style={[styles.inputContainer, { marginBottom: 0, paddingVertical: vs(5) }]}>
+                      <Ionicons name="pricetag-outline" size={20} color="#A0A3BD" style={{ marginRight: s(10) }} />
+                      <TextInput
+                        style={[styles.amountInput, { fontSize: ms(16), fontWeight: '600' }]}
+                        placeholder="Kategori adı..."
+                        value={customCategory}
+                        onChangeText={setCustomCategory}
+                      />
+                    </View>
+                  </View>
+                )}
+
+                <Text style={styles.inputLabel}>Aylık Limit Tutarı</Text>
+                <View style={styles.inputContainer}>
+                  <Text style={styles.currencySymbol}>{currencySymbol}</Text>
+                  <TextInput
+                    style={styles.amountInput}
+                    placeholder="0,00"
+                    keyboardType="decimal-pad"
+                    value={amountDisplay}
+                    onChangeText={handleAmountChange}
+                  />
+                </View>
+
+                <TouchableOpacity
+                  style={[styles.saveBtn, (!selectedCat || !amount || (selectedCat === 'other' && !customCategory)) && styles.saveBtnDisabled]}
+                  disabled={!selectedCat || !amount || (selectedCat === 'other' && !customCategory)}
+                  onPress={handleSaveBudget}
+                >
+                  <Text style={styles.saveBtnText}>Limiti Kaydet</Text>
+                </TouchableOpacity>
+              </ScrollView>
             </Pressable>
           </Pressable>
         </KeyboardAvoider>

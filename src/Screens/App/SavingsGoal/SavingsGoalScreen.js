@@ -406,79 +406,89 @@ export default function SavingsGoalScreen({ navigation }) {
       {/* MODAL */}
       <Modal visible={modalVisible} animationType="slide" transparent>
         <KeyboardAvoider style={{ flex: 1 }}>
-          <Pressable style={styles.overlay} onPress={Keyboard.dismiss}>
-            <Pressable style={[styles.sheet, { backgroundColor: colors.card, paddingBottom: vs(40) + insets.bottom }]} onPress={() => {}}>
+          {/* paddingTop: pencere ne kadar yukarı itilirse itilsin bildirim çubuğunun altında kalmasın */}
+          <Pressable style={[styles.overlay, { paddingTop: insets.top + vs(8) }]} onPress={Keyboard.dismiss}>
+            <Pressable style={[styles.sheet, { backgroundColor: colors.card }]} onPress={() => {}}>
               <Text style={[styles.sheetTitle, { color: colors.textMain }]}>
                 {goal ? 'Hedefi Düzenle' : 'Yeni Hedef'}
               </Text>
 
-              <Text style={[styles.inputLabel, { color: colors.textSecondary }]}>Hedef Adı</Text>
-              <TextInput
-                style={[styles.input, { backgroundColor: colors.background, color: colors.textMain, borderColor: colors.border }]}
-                placeholder="Örn: Tatil Fonu, Araba, Acil Durum"
-                placeholderTextColor={colors.textSecondary}
-                value={title}
-                onChangeText={setTitle}
-              />
-
-              <Text style={[styles.inputLabel, { color: colors.textSecondary }]}>Hedef Tutar</Text>
-              <TextInput
-                style={[styles.input, { backgroundColor: colors.background, color: colors.textMain, borderColor: colors.border }]}
-                placeholder="0"
-                placeholderTextColor={colors.textSecondary}
-                value={targetAmountDisplay}
-                onChangeText={handleAmountChange}
-                keyboardType="number-pad"
-              />
-
-              <Text style={[styles.inputLabel, { color: colors.textSecondary }]}>Son Tarih (isteğe bağlı)</Text>
-              <TouchableOpacity
-                style={[styles.input, styles.dateInput, { backgroundColor: colors.background, borderColor: colors.border }]}
-                onPress={openDatePicker}
+              {/* Klavye açıkken alan daralırsa başlık sabit kalır, form kaydırılır */}
+              {/* Alt boşluk kaydırılan içeriğin parçası: klavye açıkken sabit yer kaplamaz */}
+              <ScrollView
+                style={styles.sheetScroll}
+                contentContainerStyle={{ paddingBottom: vs(40) + insets.bottom }}
+                keyboardShouldPersistTaps="handled"
+                showsVerticalScrollIndicator={false}
               >
-                <Ionicons name="calendar-outline" size={18} color={colors.textSecondary} />
-                <Text style={{ marginLeft: 8, color: deadline ? colors.textMain : colors.textSecondary }}>
-                  {deadline ? deadline.toLocaleDateString('tr-TR') : 'Tarih seç'}
-                </Text>
-                {deadline && (
-                  <TouchableOpacity onPress={() => { setDeadline(null); setShowDatePicker(false); }} style={{ marginLeft: 'auto' }}>
-                    <Ionicons name="close-circle" size={18} color={colors.textSecondary} />
-                  </TouchableOpacity>
-                )}
-              </TouchableOpacity>
+                <Text style={[styles.inputLabel, { color: colors.textSecondary }]}>Hedef Adı</Text>
+                <TextInput
+                  style={[styles.input, { backgroundColor: colors.background, color: colors.textMain, borderColor: colors.border }]}
+                  placeholder="Örn: Tatil Fonu, Araba, Acil Durum"
+                  placeholderTextColor={colors.textSecondary}
+                  value={title}
+                  onChangeText={setTitle}
+                />
 
-              {showDatePicker && Platform.OS === 'ios' && (
-                <View style={{ borderRadius: 12, overflow: 'hidden', marginTop: 8, borderWidth: 1, borderColor: colors.border }}>
-                  <DateTimePicker
-                    value={tempDate}
-                    mode="date"
-                    display="spinner"
-                    minimumDate={new Date()}
-                    onChange={(_, date) => { if (date) setTempDate(date); }}
-                    locale="tr-TR"
-                    themeVariant="light"
-                    style={{ backgroundColor: '#FFFFFF' }}
-                  />
-                  <TouchableOpacity
-                    style={[styles.dateOkBtn, { margin: 8, marginTop: 0 }]}
-                    onPress={() => { setDeadline(tempDate); setShowDatePicker(false); }}
-                  >
-                    <Text style={styles.dateOkText}>Tamam</Text>
+                <Text style={[styles.inputLabel, { color: colors.textSecondary }]}>Hedef Tutar</Text>
+                <TextInput
+                  style={[styles.input, { backgroundColor: colors.background, color: colors.textMain, borderColor: colors.border }]}
+                  placeholder="0"
+                  placeholderTextColor={colors.textSecondary}
+                  value={targetAmountDisplay}
+                  onChangeText={handleAmountChange}
+                  keyboardType="number-pad"
+                />
+
+                <Text style={[styles.inputLabel, { color: colors.textSecondary }]}>Son Tarih (isteğe bağlı)</Text>
+                <TouchableOpacity
+                  style={[styles.input, styles.dateInput, { backgroundColor: colors.background, borderColor: colors.border }]}
+                  onPress={openDatePicker}
+                >
+                  <Ionicons name="calendar-outline" size={18} color={colors.textSecondary} />
+                  <Text style={{ marginLeft: 8, color: deadline ? colors.textMain : colors.textSecondary }}>
+                    {deadline ? deadline.toLocaleDateString('tr-TR') : 'Tarih seç'}
+                  </Text>
+                  {deadline && (
+                    <TouchableOpacity onPress={() => { setDeadline(null); setShowDatePicker(false); }} style={{ marginLeft: 'auto' }}>
+                      <Ionicons name="close-circle" size={18} color={colors.textSecondary} />
+                    </TouchableOpacity>
+                  )}
+                </TouchableOpacity>
+
+                {showDatePicker && Platform.OS === 'ios' && (
+                  <View style={{ borderRadius: 12, overflow: 'hidden', marginTop: 8, borderWidth: 1, borderColor: colors.border }}>
+                    <DateTimePicker
+                      value={tempDate}
+                      mode="date"
+                      display="spinner"
+                      minimumDate={new Date()}
+                      onChange={(_, date) => { if (date) setTempDate(date); }}
+                      locale="tr-TR"
+                      themeVariant="light"
+                      style={{ backgroundColor: '#FFFFFF' }}
+                    />
+                    <TouchableOpacity
+                      style={[styles.dateOkBtn, { margin: 8, marginTop: 0 }]}
+                      onPress={() => { setDeadline(tempDate); setShowDatePicker(false); }}
+                    >
+                      <Text style={styles.dateOkText}>Tamam</Text>
+                    </TouchableOpacity>
+                  </View>
+                )}
+
+                <View style={styles.modalBtns}>
+                  <TouchableOpacity style={styles.cancelBtn} onPress={() => setModalVisible(false)}>
+                    <Text style={{ color: colors.textSecondary, fontWeight: '600' }}>Vazgeç</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity style={styles.saveBtn} onPress={handleSave} disabled={saving}>
+                    {saving
+                      ? <ActivityIndicator color="#fff" size="small" />
+                      : <Text style={styles.saveBtnText}>Kaydet</Text>
+                    }
                   </TouchableOpacity>
                 </View>
-              )}
-
-              <View style={styles.modalBtns}>
-                <TouchableOpacity style={styles.cancelBtn} onPress={() => setModalVisible(false)}>
-                  <Text style={{ color: colors.textSecondary, fontWeight: '600' }}>Vazgeç</Text>
-                </TouchableOpacity>
-                <TouchableOpacity style={styles.saveBtn} onPress={handleSave} disabled={saving}>
-                  {saving
-                    ? <ActivityIndicator color="#fff" size="small" />
-                    : <Text style={styles.saveBtnText}>Kaydet</Text>
-                  }
-                </TouchableOpacity>
-              </View>
+              </ScrollView>
             </Pressable>
           </Pressable>
         </KeyboardAvoider>
@@ -644,8 +654,9 @@ function createStyles(colors) {
     overlay: { flex: 1, backgroundColor: '#00000060', justifyContent: 'flex-end' },
     sheet: {
       borderTopLeftRadius: s(24), borderTopRightRadius: s(24),
-      padding: s(24), paddingBottom: vs(40), overflow: 'hidden',
+      padding: s(24), paddingBottom: 0, overflow: 'hidden', flexShrink: 1,
     },
+    sheetScroll: { flexGrow: 0, flexShrink: 1 },
     sheetTitle: { fontSize: ms(20), fontWeight: '700', marginBottom: vs(20) },
     inputLabel: { fontSize: ms(13), fontWeight: '600', marginBottom: vs(6), marginTop: vs(12) },
     input: {
