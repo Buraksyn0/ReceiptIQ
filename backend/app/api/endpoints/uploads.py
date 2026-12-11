@@ -92,10 +92,19 @@ async def create_upload(
         )
     )
     duplicate = existing.scalars().first()
-    if duplicate is not None:
+    if duplicate is not None and duplicate.status != "failed":
         # Yeni yazdığımız dosyayı sil — eskisi var
         storage_service.delete_file(saved.storage_path)
         return duplicate
+
+    if duplicate is not None:
+        # Aynı görsel daha önce OCR hatasıyla başarısız olmuş (geçici bir sorun
+        # olabilir: zaman aşımı, kota vb.). Eski hatayı geri vermek yerine eski
+        # kaydı silip görseli yeniden işliyoruz; yoksa kullanıcı aynı fotoğrafı
+        # bir daha asla tarayamazdı.
+        storage_service.delete_file(duplicate.storage_path)
+        await db.delete(duplicate)
+        await db.flush()
 
     upload = UploadedFile(
         user_id=current_user.id,

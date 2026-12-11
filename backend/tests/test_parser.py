@@ -72,3 +72,25 @@ def test_empty_text_returns_empty_receipt():
     assert result.merchant_name is None
     assert result.total_amount is None
     assert result.raw_text == ""
+
+
+def test_merchant_name_skips_thank_you_line_at_top():
+    """
+    Regresyon: Google Vision bazı fişlerde en üstte "TEŞEKKÜRLER" yazısını
+    ilk satır olarak döndürüyordu; parser bunu mağaza adı sanıyordu.
+    Gerçek ad hemen altındaki satırdır.
+    """
+    raw_text = (
+        "TEŞEKKÜRLER\n"
+        "ÖZSOY ET VE KAHVALTI SARAYI\n"
+        "Necla AYDIN\n"
+        "Mamak/ANKARA\n"
+        "TARİH: 06.04.2006\n"
+        "TOPLAM\n"
+        "*23,02\n"
+    )
+
+    parsed = parse_receipt(raw_text)
+
+    assert parsed.merchant_name == "ÖZSOY ET VE KAHVALTI SARAYI"
+

@@ -106,6 +106,17 @@ _PAYMENT_STOP_KEYWORDS = (
 # Satıcı adayları için göz ardı edilecek başlangıçlar
 _MERCHANT_BLACKLIST = (
     "FIŞ",
+    "FİŞ",
+    # Fişin üstüne/altına basılan nezaket yazıları mağaza adı değildir
+    "TEŞEKKÜR",
+    "TESEKKUR",
+    "HOŞ GELD",
+    "HOŞGELD",
+    "HOSGELD",
+    "İYİ GÜNLER",
+    "IYI GUNLER",
+    "BİZİ TERCİH",
+    "BIZI TERCIH",
     "FATURA",
     "TARIH",
     "TARİH",

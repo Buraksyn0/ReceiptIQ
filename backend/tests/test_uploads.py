@@ -94,3 +94,80 @@ async def test_confirm_upload_already_confirmed_is_rejected(client, db_session, 
     )
 
     assert res.status_code == 409
+
+
+# ── Yinelenen görsel (SHA-256) davranışı ────────────────────────────────────
+
+def _jpeg_bytes():
+    import io
+    from PIL import Image
+
+    buf = io.BytesIO()
+    Image.new("RGB", (40, 40), "white").save(buf, format="JPEG")
+    return buf.getvalue()
+
+
+async def _upload(client, token, content):
+    return await client.post(
+        "/api/v1/receipts/upload/",
+        files={"file": ("fis.jpg", content, "image/jpeg")},
+        headers={"Authorization": f"Bearer {token}"},
+    )
+
+
+async def test_duplicate_upload_returns_existing_record(client, test_user, tmp_path, monkeypatch):
+    """Aynı görsel başarıyla işlenmişse (done) yeniden işlenmez, eski kayıt döner."""
+    from app.core.config import settings
+    from app.api.endpoints import uploads as uploads_module
+
+    monkeypatch.setattr(settings, "STORAGE_DIR", str(tmp_path))
+
+    async def noop(_upload_id):
+        return None
+
+    monkeypatch.setattr(uploads_module, "process_upload", noop)
+
+    first = await _upload(client, test_user["token"], _jpeg_bytes())
+    assert first.status_code == 202
+    first_id = first.json()["id"]
+
+    second = await _upload(client, test_user["token"], _jpeg_bytes())
+    assert second.json()["id"] == first_id
+
+
+async def test_failed_upload_is_reprocessed_when_same_image_is_sent_again(
+    client, db_session, test_user, tmp_path, monkeypatch
+):
+    """
+    Bir görsel OCR hatasıyla 'failed' olduysa, aynı görsel tekrar yüklenince eski
+    hata geri verilmemeli; kayıt yeniden oluşturulup işleme alınmalı.
+    """
+    from app.core.config import settings
+    from app.api.endpoints import uploads as uploads_module
+
+    monkeypatch.setattr(settings, "STORAGE_DIR", str(tmp_path))
+
+    async def noop(_upload_id):
+        return None
+
+    monkeypatch.setattr(uploads_module, "process_upload", noop)
+
+    first = await _upload(client, test_user["token"], _jpeg_bytes())
+    first_id = uuid.UUID(first.json()["id"])
+
+    # İlk deneme OCR hatasıyla bitti
+    row = (await db_session.execute(select(UploadedFile).where(UploadedFile.id == first_id))).scalars().first()
+    row.status = "failed"
+    row.error_message = "OCR: geçici hata"
+    await db_session.commit()
+
+    second = await _upload(client, test_user["token"], _jpeg_bytes())
+    assert second.status_code == 202
+    data = second.json()
+    assert data["id"] != str(first_id)
+    assert data["status"] == "pending"
+
+    # Eski başarısız kayıt silinmiş, sadece yeni kayıt kalmış olmalı
+    db_session.expire_all()
+    remaining = (await db_session.execute(select(UploadedFile))).scalars().all()
+    assert len(remaining) == 1
