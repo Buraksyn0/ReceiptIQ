@@ -18,6 +18,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { StackActions } from '@react-navigation/native';
 import DateTimePicker from '@react-native-community/datetimepicker';
+import { toReceiptDateISO } from '../../../Constants/ReceiptDate';
 
 import Colors from '../../../Constants/Colors';
 import { apiUrl } from '../../../Constants/Config';
@@ -151,7 +152,7 @@ function ReviewReceiptScreen({ navigation, route }) {
             merchant_name: merchantName,
             total_amount: parseFloat(amount),
             receipt_type: type,
-            receipt_date: date.toISOString(),
+            receipt_date: toReceiptDateISO(date),
             category: selectedCat.id,
             text_content: textContent,
           }),

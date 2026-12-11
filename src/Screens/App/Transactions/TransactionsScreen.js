@@ -13,6 +13,7 @@ import Colors from '../../../Constants/Colors';
 import { apiUrl } from '../../../Constants/Config';
 import { AuthContext } from '../../../Context/AuthContext';
 import { CATEGORIES } from '../../../Constants/Categories';
+import { matchesTransactionSearch } from '../../../Constants/SearchUtils';
 import { useCurrency } from '../../../Context/CurrencyContext';
 import { useDateFormat } from '../../../Context/DateFormatContext';
 import { formatTR } from '../../../Constants/Formatters';
@@ -126,6 +127,13 @@ function TransactionsScreen({ navigation }) {
     setTimeout(() => setSelectedItem(null), 300);
   };
 
+  // Etiketler ekranına geçerken ayrıntı penceresini önce kapat; yoksa pencere
+  // (özellikle iPhone'da) yeni ekranın üstünde açık kalıp onu kapatıyordu.
+  const goToTags = () => {
+    closeDetail();
+    navigation.navigate('Tags');
+  };
+
   // SİL
   const handleDelete = (item) => {
     Alert.alert(
@@ -192,11 +200,8 @@ function TransactionsScreen({ navigation }) {
     }
 
     if (searchQuery.trim()) {
-      const q = searchQuery.trim().toLowerCase();
-      result = result.filter(item =>
-        (item.merchant_name || '').toLowerCase().includes(q) ||
-        (item.category || '').toLowerCase().includes(q)
-      );
+      // Mağaza adı, kategori kodu veya kategorinin Türkçe adı; aksan duyarsız
+      result = result.filter(item => matchesTransactionSearch(item, searchQuery));
     }
     if (selectedType !== 'all') {
       result = result.filter(item => item.receipt_type === selectedType);
@@ -564,7 +569,7 @@ function TransactionsScreen({ navigation }) {
                   <View style={styles.tagSection}>
                     <View style={styles.tagSectionHeader}>
                       <Text style={styles.tagSectionTitle}>ETİKETLER</Text>
-                      <TouchableOpacity onPress={() => navigation.navigate('Tags')}>
+                      <TouchableOpacity onPress={goToTags}>
                         <Text style={styles.tagManageLink}>Yönet</Text>
                       </TouchableOpacity>
                     </View>
@@ -603,7 +608,7 @@ function TransactionsScreen({ navigation }) {
                     )}
 
                     {userTags.length === 0 && (
-                      <TouchableOpacity onPress={() => navigation.navigate('Tags')}>
+                      <TouchableOpacity onPress={goToTags}>
                         <Text style={styles.tagEmptyText}>Etiket oluşturmak için dokun →</Text>
                       </TouchableOpacity>
                     )}

@@ -7,6 +7,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import DateTimePicker from '@react-native-community/datetimepicker';
+import { toReceiptDateISO } from '../../../Constants/ReceiptDate';
 import { Ionicons } from '@expo/vector-icons';
 import Colors from '../../../Constants/Colors';
 import { apiUrl } from '../../../Constants/Config';
@@ -97,7 +98,7 @@ function AddReceiptScreen({ navigation }) {
           merchant_name: merchantName,
           total_amount: parseFloat(amount),
           receipt_type: type,
-          receipt_date: date.toISOString(),
+          receipt_date: toReceiptDateISO(date),
           category: finalCategory // 👈 Backend'e karar verilen etiket gidiyor
         })
       });
