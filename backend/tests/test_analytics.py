@@ -52,3 +52,29 @@ async def test_financial_score_with_no_data_uses_neutral_defaults(client, test_u
     assert factor_scores["consistency"] == 10
     assert factor_scores["balance"] == 7
     assert factor_scores["activity"] == 0
+
+
+async def test_financial_score_budget_factor_counts_receipt_without_date(client, test_user):
+    """
+    Fiş tarihi boşsa (OCR okuyamadı) bu ayın harcamasına oluşturulma tarihine
+    göre sayılmalı. Limit 100, harcama 90 -> kullanım %90 -> bütçe faktörü 15.
+    (Tarihsiz fiş yok sayılsaydı kullanım %0 görünür, faktör 30 çıkardı.)
+    """
+    auth_headers = {"Authorization": f"Bearer {test_user['token']}"}
+
+    await client.post(
+        "/api/v1/budgets/",
+        json={"category": "market", "limit_amount": 100},
+        headers=auth_headers,
+    )
+    # receipt_date VERİLMİYOR
+    await client.post(
+        "/api/v1/receipts/",
+        json={"category": "market", "receipt_type": "expense", "total_amount": 90},
+        headers=auth_headers,
+    )
+
+    res = await client.get("/api/v1/analytics/financial-score", headers=auth_headers)
+    factor_scores = {f["id"]: f["score"] for f in res.json()["factors"]}
+
+    assert factor_scores["budget"] == 15

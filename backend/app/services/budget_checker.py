@@ -12,7 +12,6 @@ budget_exceeded bildirimi varsa yeni bildirim oluşturulmaz.
 from __future__ import annotations
 
 import uuid
-from datetime import datetime, timezone
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, func
 
@@ -20,6 +19,7 @@ from app.core.formatting import tr_number
 from app.models.budget import Budget
 from app.models.receipt import Receipt
 from app.models.notification import Notification
+from app.services.receipt_dates import current_month_bounds, effective_receipt_date
 
 # Frontend'deki CATEGORIES sabitiyle senkronize etiket haritası
 _CATEGORY_LABELS: dict[str, str] = {
@@ -66,8 +66,9 @@ async def check_and_notify_budget(
         return
 
     # Bu ay bu kategoride toplam harcama
-    now = datetime.now(timezone.utc)
-    month_start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    # Bütçe sayfası ve Finansal Skor ile aynı "bu ay" kuralı (tarihsiz fişler dahil).
+    month_start, month_end = current_month_bounds()
+    effective_date = effective_receipt_date()
 
     spent_result = await db.execute(
         select(func.coalesce(func.sum(Receipt.total_amount), 0))
@@ -75,7 +76,8 @@ async def check_and_notify_budget(
             Receipt.user_id == user_id,
             Receipt.category == category,
             Receipt.receipt_type == "expense",
-            Receipt.receipt_date >= month_start,
+            effective_date >= month_start,
+            effective_date < month_end,
         )
     )
     total_spent = float(spent_result.scalar() or 0)

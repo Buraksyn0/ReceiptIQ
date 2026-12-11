@@ -7,6 +7,7 @@ from app.api import deps
 from app.models.user import User
 from app.models.budget import Budget
 from app.models.receipt import Receipt
+from app.services.receipt_dates import current_month_bounds, effective_receipt_date
 from app.schemas.budget import (
     BudgetCreate,
     BudgetUpdate,
@@ -34,7 +35,17 @@ async def get_budgets(
     db: AsyncSession = Depends(deps.get_db),
     current_user: User = Depends(deps.get_current_user),
 ):
-    """Bütçeleri ilgili kategoride harcanan toplamla birlikte döner."""
+    """Bütçeleri ilgili kategoride BU AY harcanan toplamla birlikte döner.
+
+    Bütçe limitleri aylık olduğu için harcama da sadece içinde bulunulan ayı
+    kapsar (Finansal Skor ve bütçe bildirimleriyle aynı kural). Daha önce tüm
+    zamanların toplamı alınıyordu; bu yüzden ekran, geçmiş aylarda harcanan
+    tutarı da bu aya sayıp bütçeyi olduğundan fazla dolu gösteriyordu.
+    """
+    month_start, month_end = current_month_bounds()
+    # Tarihi okunamayan fişlerde oluşturulma tarihi kullanılır.
+    effective_date = effective_receipt_date()
+
     query = (
         select(
             Budget,
@@ -44,7 +55,9 @@ async def get_budgets(
             Receipt,
             (Budget.category == Receipt.category)
             & (Budget.user_id == Receipt.user_id)
-            & (Receipt.receipt_type == "expense"),
+            & (Receipt.receipt_type == "expense")
+            & (effective_date >= month_start)
+            & (effective_date < month_end),
         )
         .where(Budget.user_id == current_user.id)
         .group_by(Budget.id)

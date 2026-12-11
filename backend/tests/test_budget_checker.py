@@ -9,9 +9,9 @@ from sqlalchemy import select
 
 from app.models.notification import Notification
 
-# receipt_date'i AÇIKÇA belirtiyoruz — boş bırakılırsa NULL olur, ve
-# budget_checker.py'nin sorgusu "receipt_date >= ayın başı" ile filtrelediği
-# için NULL tarihli fişler sessizce hesaba katılmaz (dün de bu hatayı yapmıştık).
+# Çoğu testte receipt_date'i açıkça veriyoruz. Tarihsiz fişlerin (OCR tarihi
+# okuyamazsa NULL kalır) oluşturulma tarihine göre sayıldığı ayrı testte
+# (test_budget_exceeded_counts_receipt_without_date) kontrol ediliyor.
 TODAY = datetime.now(timezone.utc).isoformat()
 
 
@@ -84,3 +84,33 @@ async def test_budget_exceeded_notification_not_duplicated_same_month(client, db
     )
     notifications = result.scalars().all()
     assert len(notifications) == 1  # İki değil, tek bildirim
+
+
+async def test_budget_exceeded_counts_receipt_without_date(client, db_session, test_user):
+    """
+    Fiş tarihi okunamadıysa (receipt_date boş) fiş oluşturulma tarihine göre
+    bu aya sayılmalı; yoksa bütçe aşımı bildirimi sessizce atlanırdı.
+    """
+    auth_headers = {"Authorization": f"Bearer {test_user['token']}"}
+    user_id = await _get_user_id(client, test_user["token"])
+
+    await client.post(
+        "/api/v1/budgets/",
+        json={"category": "market", "limit_amount": 100},
+        headers=auth_headers,
+    )
+
+    # receipt_date VERİLMİYOR
+    await client.post(
+        "/api/v1/receipts/",
+        json={"category": "market", "receipt_type": "expense", "total_amount": 150},
+        headers=auth_headers,
+    )
+
+    result = await db_session.execute(
+        select(Notification).where(
+            Notification.user_id == user_id,
+            Notification.notification_type == "budget_exceeded",
+        )
+    )
+    assert len(result.scalars().all()) == 1

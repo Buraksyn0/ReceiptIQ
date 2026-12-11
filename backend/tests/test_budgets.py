@@ -62,3 +62,50 @@ async def test_budget_spent_amount_calculation(client, test_user):
 
     assert len(budgets) == 1
     assert budgets[0]["spent_amount"] == 150.0
+
+
+async def test_budget_spent_amount_only_counts_current_month(client, test_user):
+    """
+    Bütçe limiti aylıktır: geçen ayın harcaması bu ayın "harcanan" tutarına
+    eklenmemeli (Finansal Skor ve bildirimlerle aynı kural).
+    """
+    from datetime import datetime, timedelta, timezone
+
+    auth_headers = {"Authorization": f"Bearer {test_user['token']}"}
+    now = datetime.now(timezone.utc)
+    last_month = (now.replace(day=1) - timedelta(days=3)).isoformat()
+
+    await client.post(
+        "/api/v1/budgets/",
+        json={"category": "market", "limit_amount": 500},
+        headers=auth_headers,
+    )
+
+    # Bu ay: sayılmalı
+    await client.post(
+        "/api/v1/receipts/",
+        json={
+            "category": "market",
+            "receipt_type": "expense",
+            "total_amount": 120,
+            "receipt_date": now.isoformat(),
+        },
+        headers=auth_headers,
+    )
+    # Geçen ay: sayılmamalı
+    await client.post(
+        "/api/v1/receipts/",
+        json={
+            "category": "market",
+            "receipt_type": "expense",
+            "total_amount": 300,
+            "receipt_date": last_month,
+        },
+        headers=auth_headers,
+    )
+
+    res = await client.get("/api/v1/budgets/", headers=auth_headers)
+    budgets = res.json()
+
+    assert len(budgets) == 1
+    assert budgets[0]["spent_amount"] == 120.0

@@ -19,6 +19,7 @@ from app.api import deps
 from app.models.user import User
 from app.models.receipt import Receipt
 from app.models.budget import Budget
+from app.services.receipt_dates import current_month_bounds, effective_receipt_date
 
 log = logging.getLogger(__name__)
 router = APIRouter()
@@ -462,8 +463,9 @@ async def get_financial_score(
     budgets = budgets_res.scalars().all()
 
     # Her bütçe için bu ay harcanan
-    month_start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
-    month_end = (month_start + timedelta(days=32)).replace(day=1)
+    # Bütçe sayfası ve bildirimlerle aynı "bu ay" kuralı (tarihsiz fişler dahil).
+    month_start, month_end = current_month_bounds(now)
+    effective_date = effective_receipt_date()
 
     budget_usages = []
     for b in budgets:
@@ -472,8 +474,8 @@ async def get_financial_score(
                 Receipt.user_id == current_user.id,
                 Receipt.category == b.category,
                 Receipt.receipt_type == "expense",
-                Receipt.receipt_date >= month_start,
-                Receipt.receipt_date < month_end,
+                effective_date >= month_start,
+                effective_date < month_end,
             )
         )
         spent = float(spent_res.scalar() or 0)
