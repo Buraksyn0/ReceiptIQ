@@ -28,6 +28,12 @@ from app.services.classifier import predict_category
 
 log = logging.getLogger("upload_processor")
 
+# Kullanıcıya gösterilen hata metni. Teknik ayrıntı içermez.
+OCR_USER_MESSAGE = (
+    "Fiş şu an okunamadı. Lütfen fotoğrafı daha net ve iyi aydınlatılmış "
+    "çekip tekrar dene ya da fişi elle ekle."
+)
+
 
 async def _set_status(
     db: AsyncSession,
@@ -88,19 +94,22 @@ async def process_upload(upload_id: uuid.UUID) -> None:
                 upload,
                 "done",
                 text_content=ocr.text,
-                ocr_provider=provider.name,
+                # Yedek motor devreye girdiyse gerçekten kullanılanın adı yazılır
+                ocr_provider=ocr.provider or provider.name,
                 ocr_confidence=ocr.confidence,
                 parsed_data=parsed_dict,
             )
             log.info(
                 "process_upload OK id=%s provider=%s confidence=%s",
                 upload_id,
-                provider.name,
+                ocr.provider or provider.name,
                 ocr.confidence,
             )
-        except OCRError as e:
+        except OCRError:
+            # Ham hata (Google proje numarası, iç ayrıntılar vb.) sadece loga gider;
+            # kullanıcı sade bir mesaj görür.
             log.exception("OCR hatası id=%s", upload_id)
-            await _set_status(db, upload, "failed", error=f"OCR: {e}")
-        except Exception as e:
+            await _set_status(db, upload, "failed", error=OCR_USER_MESSAGE)
+        except Exception:
             log.exception("Beklenmeyen hata id=%s", upload_id)
-            await _set_status(db, upload, "failed", error=str(e))
+            await _set_status(db, upload, "failed", error=OCR_USER_MESSAGE)

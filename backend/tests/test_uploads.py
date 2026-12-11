@@ -171,3 +171,38 @@ async def test_failed_upload_is_reprocessed_when_same_image_is_sent_again(
     db_session.expire_all()
     remaining = (await db_session.execute(select(UploadedFile))).scalars().all()
     assert len(remaining) == 1
+
+
+async def test_failed_ocr_stores_user_friendly_message_not_raw_error(
+    db_session, test_user, client, monkeypatch
+):
+    """
+    OCR sağlayıcısı ham/teknik bir hata verse bile kullanıcıya giden
+    error_message sade olmalı (Google proje numarası, JSON dökümü vb. sızmamalı).
+    """
+    from app.services import upload_processor
+    from app.services.ocr.base import OCRError
+
+    user_id = await _get_user_id(client, test_user["token"])
+    upload = await _create_upload(db_session, user_id, status="pending")
+
+    class _Boom:
+        name = "google_vision"
+
+        def extract_text(self, _path):
+            raise OCRError("403 BILLING_DISABLED project #704157616565 consoleUrl: https://...")
+
+    monkeypatch.setattr(upload_processor, "get_ocr_provider", lambda: _Boom())
+    # process_upload kendi DB oturumunu açar; testte test veritabanına yönlendir
+    from conftest import TestSessionLocal
+    monkeypatch.setattr(upload_processor, "AsyncSessionLocal", TestSessionLocal)
+
+    upload_id = upload.id
+    await upload_processor.process_upload(upload_id)
+
+    db_session.expire_all()
+    row = (await db_session.execute(select(UploadedFile).where(UploadedFile.id == upload_id))).scalars().first()
+    assert row.status == "failed"
+    assert row.error_message == upload_processor.OCR_USER_MESSAGE
+    assert "704157616565" not in row.error_message
+    assert "BILLING" not in row.error_message

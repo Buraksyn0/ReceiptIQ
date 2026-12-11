@@ -24,6 +24,10 @@ class OCRResult:
     raw: dict | None = None
     """Provider'a özel ek veri (debug için saklanır)."""
 
+    provider: str | None = None
+    """Sonucu gerçekten üreten motorun adı. Yedek (fallback) devreye girdiyse
+    ayarlanan ana motordan farklı olabilir; boşsa çağıran provider.name'i kullanır."""
+
 
 class OCRProvider(ABC):
     """OCR motoru için soyut arayüz."""
