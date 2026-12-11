@@ -73,7 +73,7 @@ async def no_real_qdrant(monkeypatch):
 @pytest_asyncio.fixture(autouse=True)
 async def sent_verification_emails(monkeypatch):
     """
-    Doğrulama e-postası GERÇEKTEN gönderilmesin (yerel .env'de SendGrid anahtarı
+    Doğrulama e-postası GERÇEKTEN gönderilmesin (yerel .env'de Resend anahtarı
     olabilir) — gönderilecek kodu bir listeye yazıyoruz; testler kodu buradan okur.
     Liste elemanları: (alıcı_e-posta, kod)
     """

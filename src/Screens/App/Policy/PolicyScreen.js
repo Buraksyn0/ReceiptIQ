@@ -21,7 +21,7 @@ const PRIVACY_CONTENT = {
       },
       {
         heading: '3. Verilerin Kullanımı ve Aktarımı',
-        body: 'Toplanan veriler; harcama analizleri sunmak, bütçe takibi yapmak ve kullanıcı deneyimini kişiselleştirmek amacıyla kullanılır. Uygulamanın çalışabilmesi için bazı veriler, hizmet aldığımız şu üçüncü taraf servis sağlayıcılarla paylaşılır: fiş fotoğraflarınız metne dönüştürülmesi için Google Cloud Vision ile, finansal asistan (sohbet) özelliğini kullandığınızda ilgili harcama verileriniz yapay zekâ destekli yanıt üretmek amacıyla OpenAI ile, akıllı arama/öneri özellikleri için harcama verileriniz Qdrant Cloud\'da, e-posta bildirimleriniz (örneğin şifre sıfırlama kodları) SendGrid üzerinden paylaşılır/işlenir. Verileriniz bu hizmet sağlayıcılar dışında hiçbir üçüncü tarafla pazarlama amacıyla paylaşılmaz ve asla satılmaz.',
+        body: 'Toplanan veriler; harcama analizleri sunmak, bütçe takibi yapmak ve kullanıcı deneyimini kişiselleştirmek amacıyla kullanılır. Uygulamanın çalışabilmesi için bazı veriler, hizmet aldığımız şu üçüncü taraf servis sağlayıcılarla paylaşılır: fiş fotoğraflarınız metne dönüştürülmesi için Google Cloud Vision ile, finansal asistan (sohbet) özelliğini kullandığınızda ilgili harcama verileriniz yapay zekâ destekli yanıt üretmek amacıyla OpenAI ile, akıllı arama/öneri özellikleri için harcama verileriniz Qdrant Cloud\'da, e-posta bildirimleriniz (örneğin şifre sıfırlama kodları) Resend üzerinden paylaşılır/işlenir. Verileriniz bu hizmet sağlayıcılar dışında hiçbir üçüncü tarafla pazarlama amacıyla paylaşılmaz ve asla satılmaz.',
       },
       {
         heading: '4. Kişisel Veri Toplamanın Yöntemi ve Hukuki Sebebi',
@@ -55,7 +55,7 @@ const PRIVACY_CONTENT = {
       },
       {
         heading: '2. How We Use Your Data',
-        body: 'Collected data is used to provide spending analytics, budget tracking, and personalized experiences. To operate the app, some data is shared with the following third-party service providers: your receipt photos are shared with Google Cloud Vision for text extraction (OCR); when you use the financial assistant (chat) feature, relevant spending data is shared with OpenAI to generate AI-powered responses; your spending data is stored in Qdrant Cloud (vector database) for smart search features; your email notifications (e.g. password reset codes) are sent via SendGrid. Your data is never shared with any other third party for marketing purposes and is never sold.',
+        body: 'Collected data is used to provide spending analytics, budget tracking, and personalized experiences. To operate the app, some data is shared with the following third-party service providers: your receipt photos are shared with Google Cloud Vision for text extraction (OCR); when you use the financial assistant (chat) feature, relevant spending data is shared with OpenAI to generate AI-powered responses; your spending data is stored in Qdrant Cloud (vector database) for smart search features; your email notifications (e.g. password reset codes) are sent via Resend. Your data is never shared with any other third party for marketing purposes and is never sold.',
       },
       {
         heading: '3. Data Security',
@@ -85,7 +85,7 @@ const PRIVACY_CONTENT = {
       },
       {
         heading: '2. Datenverwendung',
-        body: 'Die erhobenen Daten werden zur Ausgabenanalyse, Budgetverfolgung und Personalisierung verwendet. Für den Betrieb der App werden einige Daten mit folgenden Drittanbietern geteilt: Ihre Belegfotos werden zur Texterkennung (OCR) an Google Cloud Vision weitergegeben; bei Nutzung des Finanzassistenten (Chat) werden relevante Ausgabendaten zur Erstellung KI-gestützter Antworten an OpenAI weitergegeben; Ihre Ausgabendaten werden für intelligente Suchfunktionen in Qdrant Cloud (Vektordatenbank) gespeichert; Ihre E-Mail-Benachrichtigungen (z. B. Codes zum Zurücksetzen des Passworts) werden über SendGrid versendet. Ihre Daten werden niemals zu Marketingzwecken an Dritte weitergegeben oder verkauft.',
+        body: 'Die erhobenen Daten werden zur Ausgabenanalyse, Budgetverfolgung und Personalisierung verwendet. Für den Betrieb der App werden einige Daten mit folgenden Drittanbietern geteilt: Ihre Belegfotos werden zur Texterkennung (OCR) an Google Cloud Vision weitergegeben; bei Nutzung des Finanzassistenten (Chat) werden relevante Ausgabendaten zur Erstellung KI-gestützter Antworten an OpenAI weitergegeben; Ihre Ausgabendaten werden für intelligente Suchfunktionen in Qdrant Cloud (Vektordatenbank) gespeichert; Ihre E-Mail-Benachrichtigungen (z. B. Codes zum Zurücksetzen des Passworts) werden über Resend versendet. Ihre Daten werden niemals zu Marketingzwecken an Dritte weitergegeben oder verkauft.',
       },
       {
         heading: '3. Datensicherheit',
@@ -115,7 +115,7 @@ const PRIVACY_CONTENT = {
       },
       {
         heading: '2. Utilisation des données',
-        body: 'Les données collectées sont utilisées pour fournir des analyses de dépenses, un suivi budgétaire et des expériences personnalisées. Pour faire fonctionner l\'application, certaines données sont partagées avec les prestataires tiers suivants : vos photos de reçus sont partagées avec Google Cloud Vision pour l\'extraction de texte (OCR) ; lorsque vous utilisez l\'assistant financier (chat), les données de dépenses concernées sont partagées avec OpenAI pour générer des réponses basées sur l\'IA ; vos données de dépenses sont stockées dans Qdrant Cloud (base de données vectorielle) pour les fonctions de recherche intelligente ; vos notifications par e-mail (par exemple, les codes de réinitialisation de mot de passe) sont envoyées via SendGrid. Vos données ne sont jamais partagées avec un autre tiers à des fins marketing ni vendues.',
+        body: 'Les données collectées sont utilisées pour fournir des analyses de dépenses, un suivi budgétaire et des expériences personnalisées. Pour faire fonctionner l\'application, certaines données sont partagées avec les prestataires tiers suivants : vos photos de reçus sont partagées avec Google Cloud Vision pour l\'extraction de texte (OCR) ; lorsque vous utilisez l\'assistant financier (chat), les données de dépenses concernées sont partagées avec OpenAI pour générer des réponses basées sur l\'IA ; vos données de dépenses sont stockées dans Qdrant Cloud (base de données vectorielle) pour les fonctions de recherche intelligente ; vos notifications par e-mail (par exemple, les codes de réinitialisation de mot de passe) sont envoyées via Resend. Vos données ne sont jamais partagées avec un autre tiers à des fins marketing ni vendues.',
       },
       {
         heading: '3. Sécurité des données',
@@ -145,7 +145,7 @@ const PRIVACY_CONTENT = {
       },
       {
         heading: '2. Использование данных',
-        body: 'Собранные данные используются для анализа расходов, отслеживания бюджета и персонализации. Для работы приложения некоторые данные передаются следующим сторонним поставщикам услуг: фотографии чеков передаются в Google Cloud Vision для распознавания текста (OCR); при использовании финансового ассистента (чата) соответствующие данные о расходах передаются в OpenAI для генерации ответов на основе ИИ; данные о расходах хранятся в Qdrant Cloud (векторная база данных) для функций умного поиска; уведомления по электронной почте (например, коды сброса пароля) отправляются через SendGrid. Ваши данные никогда не передаются третьим лицам в маркетинговых целях и не продаются.',
+        body: 'Собранные данные используются для анализа расходов, отслеживания бюджета и персонализации. Для работы приложения некоторые данные передаются следующим сторонним поставщикам услуг: фотографии чеков передаются в Google Cloud Vision для распознавания текста (OCR); при использовании финансового ассистента (чата) соответствующие данные о расходах передаются в OpenAI для генерации ответов на основе ИИ; данные о расходах хранятся в Qdrant Cloud (векторная база данных) для функций умного поиска; уведомления по электронной почте (например, коды сброса пароля) отправляются через Resend. Ваши данные никогда не передаются третьим лицам в маркетинговых целях и не продаются.',
       },
       {
         heading: '3. Безопасность данных',

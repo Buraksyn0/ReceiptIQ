@@ -189,10 +189,10 @@ async def forgot_password(
     db.add(reset_entry)
     await db.commit()
 
-    # E-postayı gönder (SendGrid yoksa/başarısızsa log'a düşer, istek yine de başarılı döner)
+    # E-postayı gönder (Resend yoksa/başarısızsa log'a düşer, istek yine de başarılı döner)
     sent = await send_password_reset_email(email, otp)
     if not sent and settings.ENVIRONMENT != "production":
-        # Lokal geliştirmede SendGrid yoksa kodu log'dan okuyabilmek için
+        # Lokal geliştirmede Resend yoksa kodu log'dan okuyabilmek için
         log.info("DEV şifre sıfırlama kodu (%s): %s", email, otp)
 
     return {"message": "Eğer bu e-posta kayıtlıysa, sıfırlama kodu gönderildi."}
@@ -293,7 +293,7 @@ async def _issue_verification_code(db: AsyncSession, email: str) -> None:
 
     sent = await send_verification_code_email(email, code)
     if not sent and settings.ENVIRONMENT != "production":
-        # Lokal geliştirmede SendGrid yoksa kodu log'dan okuyabilmek için
+        # Lokal geliştirmede Resend yoksa kodu log'dan okuyabilmek için
         log.info("DEV doğrulama kodu (%s): %s", email, code)
 
 
