@@ -12,3 +12,9 @@ def tr_number(value, decimals: int = 2) -> str:
     english = f"{float(value or 0):,.{decimals}f}"
     # Üç adımlı takas: önce virgülleri geçici işarete çevir ki noktayla karışmasın
     return english.replace(",", "\0").replace(".", ",").replace("\0", ".")
+
+
+TR_MONTHS = [
+    "", "Oca", "Şub", "Mar", "Nis", "May", "Haz",
+    "Tem", "Ağu", "Eyl", "Eki", "Kas", "Ara"
+]

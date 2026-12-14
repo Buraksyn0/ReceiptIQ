@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useContext, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useContext } from 'react';
 import { s, vs, ms } from '../../../Constants/Responsive';
 import {
   View,
@@ -49,7 +49,6 @@ function ReviewReceiptScreen({ navigation, route }) {
   const [status, setStatus] = useState('pending');
   const [errorMsg, setErrorMsg] = useState(null);
   const [confidence, setConfidence] = useState(null);
-  const [provider, setProvider] = useState(null);
 
   // Form state
   const [merchantName, setMerchantName] = useState('');
@@ -88,7 +87,6 @@ function ReviewReceiptScreen({ navigation, route }) {
         }
 
         setStatus(data.status);
-        setProvider(data.ocr_provider);
         setConfidence(data.ocr_confidence);
 
         if (data.status === 'done') {
@@ -210,15 +208,6 @@ function ReviewReceiptScreen({ navigation, route }) {
     if (selectedDate) setDate(selectedDate);
   };
 
-  const confidenceLabel = useMemo(() => {
-    if (confidence == null) return null;
-    const pct = Math.round(confidence * 100);
-    let color = '#FFA726';
-    if (pct >= 85) color = '#2ECC71';
-    else if (pct < 60) color = '#FF5A5F';
-    return { pct, color };
-  }, [confidence]);
-
   // === RENDER ===
 
   if (status === 'pending' || status === 'processing') {
@@ -254,7 +243,12 @@ function ReviewReceiptScreen({ navigation, route }) {
   }
 
   return (
-    <SafeAreaView style={styles.container}>
+    // iOS'ta bu ekran kart (modal) olarak durum çubuğunun altında açılır;
+    // üst güvenli alan payı eklenirse başlığın üstünde boşluk kalır.
+    <SafeAreaView
+      style={styles.container}
+      edges={Platform.OS === 'ios' ? ['left', 'right', 'bottom'] : undefined}
+    >
       <KeyboardAvoider
         style={{ flex: 1 }}
       >
@@ -267,27 +261,13 @@ function ReviewReceiptScreen({ navigation, route }) {
         </View>
 
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-          {/* OCR meta */}
-          <View style={styles.metaRow}>
-            {provider ? (
-              <View style={styles.metaChip}>
-                <Ionicons name="scan-outline" size={14} color={Colors.primary} />
-                <Text style={styles.metaText}>{provider}</Text>
-              </View>
-            ) : null}
-            {confidenceLabel ? (
-              <View style={[styles.metaChip, { borderColor: confidenceLabel.color }]}>
-                <Ionicons
-                  name="checkmark-circle-outline"
-                  size={14}
-                  color={confidenceLabel.color}
-                />
-                <Text style={[styles.metaText, { color: confidenceLabel.color }]}>
-                  Güven %{confidenceLabel.pct}
-                </Text>
-              </View>
-            ) : null}
-          </View>
+          {/* Okuma güveni düşükse kullanıcıyı uyar */}
+          {confidence != null && confidence < 0.6 ? (
+            <View style={styles.warnChip}>
+              <Ionicons name="alert-circle-outline" size={16} color="#FF5A5F" />
+              <Text style={styles.warnText}>Bilgileri kontrol et</Text>
+            </View>
+          ) : null}
 
           {/* Tip */}
           <View style={styles.typeSelector}>
@@ -393,27 +373,6 @@ function ReviewReceiptScreen({ navigation, route }) {
               </Text>
             </TouchableOpacity>
           </View>
-
-          {/* Ham OCR metni */}
-          {textContent ? (
-            <View style={styles.rawCard}>
-              <View style={styles.rawHeaderRow}>
-                <Text style={styles.rawTitle}>Ham OCR çıktısı</Text>
-                <Text style={styles.rawMeta}>
-                  {textContent.split('\n').filter(Boolean).length} satır · {textContent.length} karakter
-                </Text>
-              </View>
-              <ScrollView
-                style={styles.rawScroll}
-                nestedScrollEnabled
-                showsVerticalScrollIndicator
-              >
-                <Text style={styles.rawText} selectable>
-                  {textContent}
-                </Text>
-              </ScrollView>
-            </View>
-          ) : null}
 
           <TouchableOpacity
             style={styles.saveBtn}
@@ -561,19 +520,13 @@ const styles = StyleSheet.create({
 
   content: { paddingHorizontal: s(20), paddingBottom: vs(40) },
 
-  metaRow: { flexDirection: 'row', gap: s(8), marginBottom: vs(14) },
-  metaChip: {
+  warnChip: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: s(6),
-    backgroundColor: '#fff',
-    paddingHorizontal: s(10),
-    paddingVertical: vs(6),
-    borderRadius: s(12),
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
+    marginBottom: vs(14),
   },
-  metaText: { fontSize: ms(12), fontWeight: '600', color: Colors.primary },
+  warnText: { fontSize: ms(13), fontWeight: '600', color: '#FF5A5F' },
 
   typeSelector: {
     flexDirection: 'row',
@@ -651,37 +604,6 @@ const styles = StyleSheet.create({
     marginRight: s(6),
   },
 
-  rawCard: {
-    backgroundColor: '#fff',
-    borderRadius: s(16),
-    padding: s(14),
-    marginBottom: vs(18),
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-  },
-  rawHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: vs(8),
-  },
-  rawTitle: {
-    fontSize: ms(12),
-    fontWeight: '700',
-    color: Colors.textSecondary,
-  },
-  rawMeta: {
-    fontSize: ms(10),
-    fontWeight: '500',
-    color: Colors.placeholder,
-  },
-  rawScroll: {
-    maxHeight: vs(200),
-    backgroundColor: '#F7FAFC',
-    borderRadius: s(10),
-    padding: s(10),
-  },
-  rawText: { fontSize: ms(12), color: Colors.textMain, lineHeight: ms(17) },
 
   saveBtn: {
     backgroundColor: Colors.primary,

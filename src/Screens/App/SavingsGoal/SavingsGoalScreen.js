@@ -221,10 +221,10 @@ export default function SavingsGoalScreen({ navigation }) {
     : null;
 
   const onTrackConfig = {
-    ahead:       { color: '#00C853', icon: 'rocket-outline',       label: 'Hedefinizin önündesiniz!' },
-    on_track:    { color: '#00C853', icon: 'checkmark-circle-outline', label: 'Tam yolundasınız' },
-    behind:      { color: '#FF5252', icon: 'warning-outline',      label: 'Hedefinizin gerisindeydiniz' },
-    completed:   { color: '#00C853', icon: 'trophy-outline',       label: 'Hedefe ulaştınız! 🎉' },
+    ahead:       { color: '#00C853', icon: 'rocket-outline',       label: 'Hedefinin önündesin!' },
+    on_track:    { color: '#00C853', icon: 'checkmark-circle-outline', label: 'Tam yolundasın' },
+    behind:      { color: '#FF5252', icon: 'warning-outline',      label: 'Hedefinin gerisindesin' },
+    completed:   { color: '#00C853', icon: 'trophy-outline',       label: 'Hedefe ulaştın! 🎉' },
     no_deadline: { color: Colors.primary, icon: 'analytics-outline', label: 'Son tarih belirlenmedi' },
   };
 

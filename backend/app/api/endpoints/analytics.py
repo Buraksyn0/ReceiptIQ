@@ -19,15 +19,12 @@ from app.api import deps
 from app.models.user import User
 from app.models.receipt import Receipt
 from app.models.budget import Budget
+from app.core.formatting import TR_MONTHS
 from app.services.receipt_dates import current_month_bounds, effective_receipt_date
+from app.services.savings import net_saved, receipts_since_goal
 
 log = logging.getLogger(__name__)
 router = APIRouter()
-
-TR_MONTHS = [
-    "", "Oca", "Şub", "Mar", "Nis", "May", "Haz",
-    "Tem", "Ağu", "Eyl", "Eki", "Kas", "Ara"
-]
 
 CATEGORY_LABELS = {
     "food": "Gıda",
@@ -184,6 +181,7 @@ async def get_forecast(
         select(func.sum(Receipt.total_amount)).where(
             Receipt.user_id == current_user.id,
             Receipt.total_amount > 0,
+            Receipt.receipt_type == "expense",
             func.extract("year", Receipt.receipt_date) == current_year,
             func.extract("month", Receipt.receipt_date) == current_month,
         )
@@ -198,6 +196,7 @@ async def get_forecast(
             select(func.sum(Receipt.total_amount)).where(
                 Receipt.user_id == current_user.id,
                 Receipt.total_amount > 0,
+                Receipt.receipt_type == "expense",
                 func.extract("year", Receipt.receipt_date) == year,
                 func.extract("month", Receipt.receipt_date) == month,
             )
@@ -492,14 +491,12 @@ async def get_financial_score(
     )
     active_goal = goal_res.scalars().first()
 
-    # Tüm zamanların toplam gelir - gider = birikmiş tutar
-    all_res = await db.execute(
-        select(Receipt).where(Receipt.user_id == current_user.id)
+    # Biriktirilen tutar: hedef ekranıyla aynı kural (hedef oluşturulduğundan bu yana)
+    saved_amount = (
+        net_saved(await receipts_since_goal(db, current_user.id, active_goal))
+        if active_goal
+        else 0
     )
-    all_receipts = all_res.scalars().all()
-    total_income_all = sum(float(r.total_amount or 0) for r in all_receipts if r.receipt_type == "income")
-    total_expense_all = sum(float(r.total_amount or 0) for r in all_receipts if r.receipt_type == "expense")
-    saved_amount = max(total_income_all - total_expense_all, 0)
 
     # ── FAKTÖR 1: Bütçe Uyumu (max 30) ────────────────────────────────────
     if budget_usages:

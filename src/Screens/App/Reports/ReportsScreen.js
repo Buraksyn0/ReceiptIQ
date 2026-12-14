@@ -115,7 +115,11 @@ function ReportsScreen({ navigation }) {
         frontColor: converted > 0 ? Colors.primary : '#E2E8F0',
         topLabelComponent: () =>
           converted > 0 ? (
-            <Text style={{ fontSize: 9, color: '#718096', marginBottom: 2 }}>
+            // Sabit genişlik: dar çubukta "K" harfi alt satıra kaymasın
+            <Text
+              numberOfLines={1}
+              style={{ fontSize: 9, color: '#718096', marginBottom: 2, width: 44, textAlign: 'center' }}
+            >
               {currencySymbol}{formatShortTR(converted)}
             </Text>
           ) : null,

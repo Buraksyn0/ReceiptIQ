@@ -18,6 +18,7 @@ from datetime import datetime, timezone
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, func
 from app.core.formatting import tr_number
+from app.services.savings import net_saved, receipts_since_goal
 
 log = logging.getLogger(__name__)
 
@@ -510,7 +511,8 @@ async def _build_financial_score_context(db: AsyncSession, user_id: uuid.UUID) -
     all_receipts = all_res.scalars().all()
     total_income_all = sum(float(r.total_amount or 0) for r in all_receipts if r.receipt_type == "income")
     total_expense_all = sum(float(r.total_amount or 0) for r in all_receipts if r.receipt_type == "expense")
-    saved_amount = max(total_income_all - total_expense_all, 0)
+    # Biriktirilen tutar: hedef ekranıyla aynı kural (hedef oluşturulduğundan bu yana)
+    saved_amount = net_saved(await receipts_since_goal(db, user_id, goal)) if goal else 0
 
     lines = ["=== FİNANSAL SAĞLIK BAĞLAMI ===\n"]
 

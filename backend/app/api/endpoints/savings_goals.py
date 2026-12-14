@@ -1,6 +1,6 @@
 from typing import List, Optional
 from uuid import UUID
-from datetime import datetime, timedelta
+from datetime import datetime
 from collections import defaultdict
 
 import httpx
@@ -9,9 +9,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 
 from app.api import deps
+from app.core.formatting import TR_MONTHS
+from app.services.savings import net_saved, receipts_since_goal
 from app.models.user import User
 from app.models.savings_goal import SavingsGoal
-from app.models.receipt import Receipt
 from app.schemas.savings_goal import SavingsGoalCreate, SavingsGoalUpdate, SavingsGoalOut
 
 EXPO_PUSH_URL = "https://exp.host/--/api/v2/push/send"
@@ -160,19 +161,8 @@ async def get_goal_progress(
                 "monthly_savings": [], "avg_monthly_savings": 0,
                 "estimated_months": None, "on_track": "no_deadline", "required_monthly": None}
 
-    # Hedef oluşturulduğundan bu yana tüm fişler
-    receipts_result = await db.execute(
-        select(Receipt).where(
-            Receipt.user_id == current_user.id,
-            Receipt.receipt_date >= goal.created_at,
-        )
-    )
-    receipts = receipts_result.scalars().all()
-
-    # Toplam tasarruf
-    income = sum(float(r.total_amount) for r in receipts if r.receipt_type == "income")
-    expense = sum(float(r.total_amount) for r in receipts if r.receipt_type == "expense")
-    saved_amount = max(income - expense, 0)
+    receipts = await receipts_since_goal(db, current_user.id, goal)
+    saved_amount = net_saved(receipts)
 
     target = float(goal.target_amount)
     progress_percent = min(round((saved_amount / target) * 100, 1), 100) if target > 0 else 0
@@ -192,17 +182,13 @@ async def get_goal_progress(
     now = datetime.utcnow()
     months = []
     for i in range(5, -1, -1):
-        d = now.replace(day=1) - timedelta(days=1)
-        for _ in range(i):
-            d = d.replace(day=1) - timedelta(days=1)
-        key = now.replace(day=1).strftime("%Y-%m") if i == 0 else None
-        # Daha basit: doğrudan hesapla
-        month_date = datetime(now.year, now.month, 1) - timedelta(days=30 * i)
-        mk = month_date.strftime("%Y-%m")
+        year, month0 = divmod(now.year * 12 + now.month - 1 - i, 12)
+        month = month0 + 1
+        mk = f"{year}-{month:02d}"
         net = monthly_map[mk]["income"] - monthly_map[mk]["expense"]
         months.append({
             "month": mk,
-            "label": month_date.strftime("%b"),
+            "label": TR_MONTHS[month],
             "net": round(net, 2),
         })
 
