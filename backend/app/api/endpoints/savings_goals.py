@@ -178,6 +178,9 @@ async def get_goal_progress(
         else:
             monthly_map[key]["expense"] += float(r.total_amount)
 
+    # Kaydı olan aylar; aşağıdaki okumalar defaultdict'e boş ay eklediği için önceden alınır
+    recorded_months = set(monthly_map)
+
     # Son 6 ayı sırala
     now = datetime.utcnow()
     months = []
@@ -192,9 +195,9 @@ async def get_goal_progress(
             "net": round(net, 2),
         })
 
-    # Aylık ortalama (sadece pozitif aylar)
-    positive_months = [m["net"] for m in months if m["net"] > 0]
-    avg_monthly = round(sum(positive_months) / len(positive_months), 2) if positive_months else 0
+    # Aylık ortalama: kaydı olan tüm aylar (eksiye düşen aylar dahil)
+    active_nets = [m["net"] for m in months if m["month"] in recorded_months]
+    avg_monthly = round(sum(active_nets) / len(active_nets), 2) if active_nets else 0
 
     # Tahmini ay
     remaining = max(target - saved_amount, 0)
