@@ -467,6 +467,7 @@ async def get_financial_score(
     effective_date = effective_receipt_date()
 
     budget_usages = []
+    total_spent = 0.0
     for b in budgets:
         spent_res = await db.execute(
             select(func.coalesce(func.sum(Receipt.total_amount), 0)).where(
@@ -480,6 +481,7 @@ async def get_financial_score(
         spent = float(spent_res.scalar() or 0)
         pct = (spent / b.limit_amount * 100) if b.limit_amount > 0 else 0
         budget_usages.append(pct)
+        total_spent += spent
 
     # ── Tasarruf hedefi ─────────────────────────────────────────────────────
     from app.models.savings_goal import SavingsGoal
@@ -512,15 +514,21 @@ async def get_financial_score(
             budget_score = 8
         else:
             budget_score = 0
-        budget_pct = round(avg_usage)
-        if avg_usage <= 70:
-            budget_desc = f"Bütçenin %{budget_pct}'ini kullandın, harika gidiyorsun!"
-        elif avg_usage <= 85:
-            budget_desc = f"Bütçenin %{budget_pct}'ini kullandın, dikkatli olman iyi olur."
-        elif avg_usage <= 100:
-            budget_desc = f"Bütçenin %{budget_pct}'ini kullandın, sınıra yaklaşıyorsun."
-        else:
+        # Gösterilen yüzde bütçe ekranıyla aynı olsun: toplam harcama / toplam limit.
+        # Puan yukarıdaki gibi kategori ortalamasından hesaplanmaya devam eder.
+        total_limit = sum(float(x.limit_amount) for x in budgets)
+        budget_pct = round(total_spent / total_limit * 100) if total_limit > 0 else 0
+        used = f"Bütçenin %{budget_pct} kadarını kullandın"
+        if budget_pct > 100:
             budget_desc = f"Bütçen %{budget_pct - 100} oranında aşıldı."
+        elif over_budget_count:
+            budget_desc = f"{used}, bazı kategorilerde limiti aştın."
+        elif budget_pct <= 70:
+            budget_desc = f"{used}, harika gidiyorsun!"
+        elif budget_pct <= 85:
+            budget_desc = f"{used}, dikkatli olman iyi olur."
+        else:
+            budget_desc = f"{used}, sınıra yaklaşıyorsun."
     else:
         budget_score = 15  # Bütçe tanımlı değil → nötr
         budget_pct = 0
