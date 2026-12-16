@@ -96,7 +96,7 @@ test('hedef varsa ilerleme, istatistikler ve rota durumu gösterilmeli', async (
     expect(getByText('Tatil Fonu')).toBeTruthy();
   });
   expect(getByText('%40')).toBeTruthy();
-  expect(getByText('Tam yolundasınız')).toBeTruthy();
+  expect(getByText('Tam yolundasın')).toBeTruthy();
   // "Biriktirilen" hem ilerleme etiketinde hem istatistik kartında gösteriliyor
   expect(getAllByText('₺4.000,00').length).toBeGreaterThanOrEqual(1);
   // "Kalan" hem istatistik kartında hem tahmin kartında gösteriliyor

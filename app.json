@@ -13,7 +13,7 @@
       "backgroundColor": "#F5F7FA"
     },
     "ios": {
-      "supportsTablet": true,
+      "supportsTablet": false,
       "bundleIdentifier": "com.buraksayan.receiptiq",
       "usesAppleSignIn": true,
       "infoPlist": {
