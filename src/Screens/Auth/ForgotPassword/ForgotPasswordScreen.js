@@ -9,8 +9,13 @@ import Colors from '../../../Constants/Colors';
 import { apiUrl } from '../../../Constants/Config';
 import CustomInput from '../../../Components/CustomInput';
 import PrimaryButton from '../../../Components/PrimaryButton';
+import { useLanguage } from '../../../Context/LanguageContext';
+import authText from '../../../Constants/AuthTranslations';
+import { tx } from '../../../i18n';
 
 function ForgotPasswordScreen({ navigation }) {
+  const { language } = useLanguage();
+  const a = authText(language);
   const [step, setStep] = useState(1); // 1: email, 2: kod + yeni şifre
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
@@ -21,7 +26,7 @@ function ForgotPasswordScreen({ navigation }) {
 
   const handleSendCode = async () => {
     if (!email.trim()) {
-      Alert.alert('Hata', 'Lütfen e-posta adresinizi girin.');
+      Alert.alert(a.errorTitle, a.enterEmail);
       return;
     }
     setLoading(true);
@@ -34,15 +39,15 @@ function ForgotPasswordScreen({ navigation }) {
       const data = await res.json();
       if (res.ok) {
         Alert.alert(
-          'Kod Gönderildi',
-          'E-posta adresinize 6 haneli sıfırlama kodu gönderdik. Spam klasörünüzü de kontrol edin.',
-          [{ text: 'Tamam', onPress: () => setStep(2) }]
+          a.codeSentTitle,
+          a.codeSentMsg,
+          [{ text: a.ok, onPress: () => setStep(2) }]
         );
       } else {
-        Alert.alert('Hata', data.detail || 'Bir sorun oluştu.');
+        Alert.alert(a.errorTitle, tx(data.detail) || a.genericError);
       }
     } catch (e) {
-      Alert.alert('Hata', 'Bağlantı hatası. Lütfen tekrar deneyin.');
+      Alert.alert(a.errorTitle, a.connectionError);
     } finally {
       setLoading(false);
     }
@@ -50,15 +55,15 @@ function ForgotPasswordScreen({ navigation }) {
 
   const handleResetPassword = async () => {
     if (!code.trim() || !newPassword || !confirmPassword) {
-      Alert.alert('Hata', 'Tüm alanları doldurun.');
+      Alert.alert(a.errorTitle, a.fillAll);
       return;
     }
     if (newPassword !== confirmPassword) {
-      Alert.alert('Hata', 'Şifreler eşleşmiyor.');
+      Alert.alert(a.errorTitle, a.mismatch);
       return;
     }
     if (newPassword.length < 6) {
-      Alert.alert('Hata', 'Şifre en az 6 karakter olmalı.');
+      Alert.alert(a.errorTitle, a.short);
       return;
     }
     setLoading(true);
@@ -74,14 +79,14 @@ function ForgotPasswordScreen({ navigation }) {
       });
       const data = await res.json();
       if (res.ok) {
-        Alert.alert('Başarılı', 'Şifreniz güncellendi. Giriş yapabilirsiniz.', [
-          { text: 'Tamam', onPress: () => navigation.navigate('SignIn') }
+        Alert.alert(a.successTitle, a.passwordUpdated, [
+          { text: a.ok, onPress: () => navigation.navigate('SignIn') }
         ]);
       } else {
-        Alert.alert('Hata', data.detail || 'Bir sorun oluştu.');
+        Alert.alert(a.errorTitle, tx(data.detail) || a.genericError);
       }
     } catch (e) {
-      Alert.alert('Hata', 'Bağlantı hatası. Lütfen tekrar deneyin.');
+      Alert.alert(a.errorTitle, a.connectionError);
     } finally {
       setLoading(false);
     }
@@ -102,12 +107,12 @@ function ForgotPasswordScreen({ navigation }) {
               <Ionicons name="lock-open-outline" size={32} color={Colors.primary} />
             </View>
             <Text style={styles.title}>
-              {step === 1 ? 'Şifremi Unuttum' : 'Yeni Şifre'}
+              {step === 1 ? a.forgotTitle : a.newPasswordTitle}
             </Text>
             <Text style={styles.subtitle}>
               {step === 1
-                ? 'Kayıtlı e-posta adresinizi girin. Size sıfırlama kodu göndereceğiz.'
-                : 'E-postanıza gelen kodu ve yeni şifrenizi girin.'}
+                ? a.forgotSubtitle
+                : a.resetSubtitle}
             </Text>
           </View>
 
@@ -116,28 +121,28 @@ function ForgotPasswordScreen({ navigation }) {
             <View style={styles.form}>
               <CustomInput
                 icon="mail-outline"
-                placeholder="E-posta adresiniz"
+                placeholder={a.emailAddress}
                 value={email}
                 onChangeText={setEmail}
                 keyboardType="email-address"
                 autoCapitalize="none"
               />
               <PrimaryButton onPress={handleSendCode} disabled={loading}>
-                {loading ? 'Gönderiliyor...' : 'Kod Gönder'}
+                {loading ? a.sending : a.sendCode}
               </PrimaryButton>
             </View>
           ) : (
             <View style={styles.form}>
               <CustomInput
                 icon="keypad-outline"
-                placeholder="Sıfırlama kodu"
+                placeholder={a.resetCode}
                 value={code}
                 onChangeText={setCode}
                 keyboardType="number-pad"
               />
               <CustomInput
                 icon="lock-closed-outline"
-                placeholder="Yeni şifre"
+                placeholder={a.newPassword}
                 isPassword={true}
                 secureTextEntry={!showPassword}
                 onTogglePassword={() => setShowPassword(!showPassword)}
@@ -146,7 +151,7 @@ function ForgotPasswordScreen({ navigation }) {
               />
               <CustomInput
                 icon="lock-closed-outline"
-                placeholder="Yeni şifre (tekrar)"
+                placeholder={a.newPasswordRepeat}
                 isPassword={true}
                 secureTextEntry={!showPassword}
                 onTogglePassword={() => setShowPassword(!showPassword)}
@@ -154,11 +159,11 @@ function ForgotPasswordScreen({ navigation }) {
                 onChangeText={setConfirmPassword}
               />
               <PrimaryButton onPress={handleResetPassword} disabled={loading}>
-                {loading ? 'Güncelleniyor...' : 'Şifremi Sıfırla'}
+                {loading ? a.updating : a.resetButton}
               </PrimaryButton>
 
               <TouchableOpacity style={styles.resendBtn} onPress={() => setStep(1)}>
-                <Text style={styles.resendText}>Kodu tekrar gönder</Text>
+                <Text style={styles.resendText}>{a.resendCode}</Text>
               </TouchableOpacity>
             </View>
           )}

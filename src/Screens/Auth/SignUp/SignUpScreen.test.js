@@ -30,19 +30,19 @@ afterEach(() => {
 test('ekran render olunca temel elemanlar görünmeli', async () => {
   const { getByText, getByPlaceholderText } = await renderScreen();
 
-  expect(getByText('Create Account')).toBeTruthy();
-  expect(getByPlaceholderText('Full Name')).toBeTruthy();
-  expect(getByPlaceholderText('Email')).toBeTruthy();
-  expect(getByPlaceholderText('Password')).toBeTruthy();
-  expect(getByPlaceholderText('Confirm Password')).toBeTruthy();
-  expect(getByText('Sign Up')).toBeTruthy();
+  expect(getByText('Hesap Oluştur')).toBeTruthy();
+  expect(getByPlaceholderText('Ad Soyad')).toBeTruthy();
+  expect(getByPlaceholderText('E-posta')).toBeTruthy();
+  expect(getByPlaceholderText('Şifre')).toBeTruthy();
+  expect(getByPlaceholderText('Şifre (tekrar)')).toBeTruthy();
+  expect(getByText('Kayıt Ol')).toBeTruthy();
 });
 
 test('koşullar kabul edilmeden buton devre dışı olmalı, basınca hiçbir şey olmamalı', async () => {
   global.fetch = jest.fn();
   const { getByText } = await renderScreen();
 
-  await fireEvent.press(getByText('Sign Up'));
+  await fireEvent.press(getByText('Kayıt Ol'));
 
   expect(global.alert).not.toHaveBeenCalled();
   expect(global.fetch).not.toHaveBeenCalled();
@@ -53,8 +53,8 @@ test('koşullar kabul edilip alanlar boş bırakılırsa uyarı gösterilmeli', 
   const { getByText } = await renderScreen();
 
   // Önce koşulları kabul et (checkbox metnin bir parçası olan satıra basıyoruz)
-  await fireEvent.press(getByText(/I have read and accept the/));
-  await fireEvent.press(getByText('Sign Up'));
+  await fireEvent.press(getByText(/okudum ve kabul ediyorum/));
+  await fireEvent.press(getByText('Kayıt Ol'));
 
   expect(global.alert).toHaveBeenCalledWith('Lütfen tüm alanları doldur!');
   expect(global.fetch).not.toHaveBeenCalled();
@@ -69,12 +69,12 @@ test('doğru bilgilerle kayıt başarılı olursa e-posta doğrulama ekranına y
   );
   const { navigation, getByText, getByPlaceholderText } = await renderScreen();
 
-  await fireEvent.changeText(getByPlaceholderText('Full Name'), 'Test Kullanici');
-  await fireEvent.changeText(getByPlaceholderText('Email'), 'test@test.com');
-  await fireEvent.changeText(getByPlaceholderText('Password'), 'sifre123');
-  await fireEvent.changeText(getByPlaceholderText('Confirm Password'), 'sifre123');
-  await fireEvent.press(getByText(/I have read and accept the/));
-  await fireEvent.press(getByText('Sign Up'));
+  await fireEvent.changeText(getByPlaceholderText('Ad Soyad'), 'Test Kullanici');
+  await fireEvent.changeText(getByPlaceholderText('E-posta'), 'test@test.com');
+  await fireEvent.changeText(getByPlaceholderText('Şifre'), 'sifre123');
+  await fireEvent.changeText(getByPlaceholderText('Şifre (tekrar)'), 'sifre123');
+  await fireEvent.press(getByText(/okudum ve kabul ediyorum/));
+  await fireEvent.press(getByText('Kayıt Ol'));
 
   await waitFor(() => {
     expect(navigation.navigate).toHaveBeenCalledWith('VerifyEmail', { email: 'test@test.com' });
@@ -91,22 +91,22 @@ test('istek sürerken düğmeye tekrar basılırsa ikinci kayıt isteği gitmeme
   );
   const { navigation, getByText, getByPlaceholderText, queryByText } = await renderScreen();
 
-  await fireEvent.changeText(getByPlaceholderText('Full Name'), 'Test Kullanici');
-  await fireEvent.changeText(getByPlaceholderText('Email'), 'test@test.com');
-  await fireEvent.changeText(getByPlaceholderText('Password'), 'sifre123');
-  await fireEvent.changeText(getByPlaceholderText('Confirm Password'), 'sifre123');
-  await fireEvent.press(getByText(/I have read and accept the/));
+  await fireEvent.changeText(getByPlaceholderText('Ad Soyad'), 'Test Kullanici');
+  await fireEvent.changeText(getByPlaceholderText('E-posta'), 'test@test.com');
+  await fireEvent.changeText(getByPlaceholderText('Şifre'), 'sifre123');
+  await fireEvent.changeText(getByPlaceholderText('Şifre (tekrar)'), 'sifre123');
+  await fireEvent.press(getByText(/okudum ve kabul ediyorum/));
 
   // Bilerek await yok: istek henüz bitmediği için basma işlemi de tamamlanmış sayılmıyor
-  const firstPress = fireEvent.press(getByText('Sign Up'));
+  const firstPress = fireEvent.press(getByText('Kayıt Ol'));
 
-  await waitFor(() => expect(queryByText('Signing Up...')).toBeTruthy());
-  await fireEvent.press(getByText('Signing Up...'));
+  await waitFor(() => expect(queryByText('Kaydediliyor...')).toBeTruthy());
+  await fireEvent.press(getByText('Kaydediliyor...'));
   expect(global.fetch).toHaveBeenCalledTimes(1);
 
   finishRequest();
   await firstPress;
   await waitFor(() => expect(navigation.navigate).toHaveBeenCalledTimes(1));
   // İstek bitince düğme yeniden kullanılabilir olmalı (geri dönüp tekrar denemek için)
-  await waitFor(() => expect(getByText('Sign Up')).toBeTruthy());
+  await waitFor(() => expect(getByText('Kayıt Ol')).toBeTruthy());
 });

@@ -1,27 +1,64 @@
 /**
- * ReceiptIQ — Dil Bağlamı
+ * LanguageContext — Uygulama Dil Yönetimi
  *
- * AuthContext'teki user.language_preference'a göre
- * uygulama genelinde çeviri string'leri sağlar.
+ * Dil sırasıyla şuradan gelir:
+ *   1. Giriş yapılmışsa hesabın dil tercihi
+ *   2. Bu telefonda daha önce seçilen dil
+ *   3. Telefonun dili (desteklenmiyorsa İngilizce)
  *
  * Kullanım:
- *   const { t, language } = useLanguage();
- *   <Text>{t.settings}</Text>
- *   <Text>{t.forecastBasedOn(3)}</Text>
+ *   const { t, language, setLanguage } = useLanguage();
  */
-
-import React, { createContext, useContext, useMemo } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { getLocales } from 'expo-localization';
 import { AuthContext } from './AuthContext';
 import translations from '../Constants/Translations';
+import { setCurrentLanguage } from '../i18n/current';
 
-export const LanguageContext = createContext();
+const STORAGE_KEY = 'app_language';
+
+export const LANGUAGES = [
+  { code: 'tr', name: 'Türkçe' },
+  { code: 'en', name: 'English' },
+  { code: 'de', name: 'Deutsch' },
+  { code: 'fr', name: 'Français' },
+  { code: 'ru', name: 'Русский' },
+];
+
+export function deviceLanguage() {
+  const code = getLocales()?.[0]?.languageCode;
+  return LANGUAGES.some((l) => l.code === code) ? code : 'en';
+}
+
+export const LanguageContext = createContext({ t: translations.tr, language: 'tr', setLanguage: () => {} });
 
 export function LanguageProvider({ children }) {
   const { user } = useContext(AuthContext);
-  const language = user?.language_preference || 'tr';
-  const t = translations[language] || translations.tr;
+  const preference = user?.language_preference;
+  const [savedLanguage, setSavedLanguage] = useState(null);
 
-  const value = useMemo(() => ({ t, language }), [language]);
+  // Çıkış yapılınca kullanıcı bilgisi gider; giriş ekranları son seçilen dilde kalsın
+  useEffect(() => {
+    AsyncStorage.getItem(STORAGE_KEY)
+      .then((value) => value && setSavedLanguage((current) => current ?? value))
+      .catch(() => {});
+  }, []);
+
+  const setLanguage = useCallback((code) => {
+    setSavedLanguage(code);
+    AsyncStorage.setItem(STORAGE_KEY, code).catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    if (preference) setLanguage(preference);
+  }, [preference, setLanguage]);
+
+  const language = preference || savedLanguage || deviceLanguage();
+  const t = translations[language] || translations.tr;
+  setCurrentLanguage(language);
+
+  const value = useMemo(() => ({ t, language, setLanguage }), [t, language, setLanguage]);
 
   return (
     <LanguageContext.Provider value={value}>

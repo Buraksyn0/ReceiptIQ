@@ -8,6 +8,8 @@ import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { s, vs, ms } from '../../../Constants/Responsive';
 import Colors from '../../../Constants/Colors';
+import { useTx } from '../../../i18n';
+import LanguagePicker from '../../../Components/LanguagePicker';
 
 const { width, height } = Dimensions.get('window');
 
@@ -96,6 +98,7 @@ const SLIDES = [
 ];
 
 export default function OnboardingScreen({ navigation }) {
+  const tx = useTx();
   const flatRef = useRef(null);
   const [activeIndex, setActiveIndex] = useState(0);
 
@@ -198,9 +201,10 @@ export default function OnboardingScreen({ navigation }) {
 
         {/* Skip */}
         <SafeAreaView style={styles.skipWrap}>
+          <LanguagePicker />
           {!isLast && (
             <TouchableOpacity onPress={finish} style={styles.skipBtn}>
-              <Text style={styles.skipText}>Geç</Text>
+              <Text style={styles.skipText}>{tx('Geç')}</Text>
             </TouchableOpacity>
           )}
         </SafeAreaView>
@@ -267,8 +271,8 @@ export default function OnboardingScreen({ navigation }) {
           style={{ flexGrow: 0 }}
           renderItem={({ item }) => (
             <View style={styles.textSlide}>
-              <Text style={styles.title}>{item.title}</Text>
-              <Text style={styles.subtitle}>{item.subtitle}</Text>
+              <Text style={styles.title}>{tx(item.title)}</Text>
+              <Text style={styles.subtitle}>{tx(item.subtitle)}</Text>
             </View>
           )}
         />
@@ -296,7 +300,7 @@ export default function OnboardingScreen({ navigation }) {
               onPress={finish}
               activeOpacity={0.85}
             >
-              <Text style={styles.startBtnText}>Başla</Text>
+              <Text style={styles.startBtnText}>{tx('Başla')}</Text>
               <View style={styles.startArrow}>
                 <Ionicons name="arrow-forward" size={ms(18)} color={slide.bg} />
               </View>
@@ -335,7 +339,8 @@ const styles = StyleSheet.create({
     borderRadius: s(65), top: vs(50), left: s(20),
   },
   skipWrap: {
-    alignItems: 'flex-end', paddingRight: s(20),
+    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
+    paddingHorizontal: s(20),
     paddingTop: Platform.OS === 'android' ? vs(12) : 0,
   },
   skipBtn: {

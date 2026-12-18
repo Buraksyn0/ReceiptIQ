@@ -61,6 +61,8 @@ class Settings(BaseSettings):
     RESEND_API_KEY: str | None = None
     # "Kimden" adresi: Resend'de doğrulanmış alan adındaki bir adres olmalı
     EMAIL_FROM: str = "ReceiptIQ <no-reply@receiptiqapp.com>"
+    # Bildirilen asistan cevaplarının gideceği adres
+    SUPPORT_EMAIL: str = "destek@receiptiqapp.com"
 
     @field_validator("BACKEND_CORS_ORIGINS", mode="before")
     @classmethod

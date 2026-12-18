@@ -3,6 +3,7 @@
 """
 
 from __future__ import annotations
+from decimal import Decimal
 import uuid
 
 # Kategori ID → Türkçe etiket eşleme tablosu
@@ -38,6 +39,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 
+from app.services.money import Money
+from app.core.i18n import tr
 from app.core.formatting import tr_number
 from app.api import deps
 from app.models.user import User
@@ -60,6 +63,7 @@ router = APIRouter()
     "/",
     response_model=UploadedFileResponse,
     status_code=status.HTTP_202_ACCEPTED,
+    dependencies=[Depends(deps.require_ai)],
 )
 async def create_upload(
     background_tasks: BackgroundTasks,
@@ -172,6 +176,8 @@ async def confirm_upload_as_receipt(
     payload: ConfirmReceiptFromUpload,
     db: AsyncSession = Depends(deps.get_db),
     current_user: User = Depends(deps.get_current_user),
+    ai_allowed: bool = Depends(deps.get_ai_allowed),
+    money: Money = Depends(deps.get_money),
 ):
     """
     Kullanıcı OCR sonucunu inceleyip onaylar — bu noktada gerçek Receipt oluşur.
@@ -208,6 +214,7 @@ async def confirm_upload_as_receipt(
         category=payload.category,
         text_content=payload.text_content or upload.text_content,
     )
+    money.stamp(receipt, payload.currency)
     db.add(receipt)
     await db.flush()  # receipt.id elde et
 
@@ -220,7 +227,7 @@ async def confirm_upload_as_receipt(
             user_id=current_user.id,
             receipt_id=receipt.id,
             category=payload.category,
-            amount=payload.total_amount,
+            amount=None if payload.total_amount is None else payload.total_amount * float(receipt.fx_rate),
         )
     except Exception:
         pass
@@ -232,22 +239,25 @@ async def confirm_upload_as_receipt(
     db.add(upload)
 
     # Faz 3: Fişi Qdrant vektör veritabanına indexle (arka planda, hata olursa sessizce geç)
-    try:
-        from app.services.vector_store import index_receipt
-        index_receipt(
-            receipt_id=receipt.id,
-            user_id=current_user.id,
-            text=receipt.text_content or "",
-            metadata={
-                "merchant_name": receipt.merchant_name or "",
-                "category": receipt.category or "",
-                "amount": str(receipt.total_amount) if receipt.total_amount else "",
-                "date": receipt.receipt_date.isoformat() if receipt.receipt_date else "",
-                "text": (receipt.text_content or "")[:500],
-            },
-        )
-    except Exception:
-        pass
+    if ai_allowed:
+        try:
+            from app.services.vector_store import index_receipt
+            index_receipt(
+                receipt_id=receipt.id,
+                user_id=current_user.id,
+                text=receipt.text_content or "",
+                metadata={
+                    "merchant_name": receipt.merchant_name or "",
+                    "category": receipt.category or "",
+                    "amount": str(receipt.total_amount) if receipt.total_amount else "",
+                    "currency": receipt.currency,
+                    "fx_rate": float(receipt.fx_rate or 1),
+                    "date": receipt.receipt_date.isoformat() if receipt.receipt_date else "",
+                    "text": (receipt.text_content or "")[:500],
+                },
+            )
+        except Exception:
+            pass
 
     # Bütçe aşımı kontrolü
     try:
@@ -265,16 +275,18 @@ async def confirm_upload_as_receipt(
     # Faz 6: Anomali varsa bildirim oluştur
     if is_anomaly:
         from app.models.notification import Notification
+        lang = current_user.language_preference
+        store_name = receipt.merchant_name or tr(lang, "Bilinmeyen mağaza")
+        category_name = tr(lang, CATEGORY_LABELS.get(receipt.category or "", receipt.category or "Diğer"))
         notif = Notification(
             user_id=current_user.id,
             notification_type="anomaly",
             receipt_id=receipt.id,
-            title="Anormal Harcama Tespit Edildi",
-            message=(
-                f"{receipt.merchant_name or 'Bilinmeyen mağaza'} fişindeki "
-                f"₺{tr_number(receipt.total_amount)} tutarı, "
-                f"{CATEGORY_LABELS.get(receipt.category or '', receipt.category or 'Diğer')} kategorisindeki normal harcamalarınızdan "
-                f"belirgin şekilde farklı."
+            title=tr(lang, "Anormal Harcama Tespit Edildi"),
+            message=tr(
+                lang,
+                "{merchant} fişindeki ₺{amount} tutarı, {category} kategorisindeki normal harcamalarınızdan belirgin şekilde farklı.",
+                merchant=store_name, amount=money.text(money.of(receipt)), category=category_name,
             ),
         )
         db.add(notif)
@@ -285,8 +297,8 @@ async def confirm_upload_as_receipt(
             from app.services.push_service import send_push
             import asyncio
             date_str = receipt.receipt_date.strftime("%d.%m.%Y") if receipt.receipt_date else "?"
-            merchant = receipt.merchant_name or "Bilinmeyen mağaza"
-            amount_val = float(receipt.total_amount or 0)
+            merchant = store_name
+            amount_val = money.of(receipt)
 
             asyncio.create_task(
                 send_anomaly_email(
@@ -294,13 +306,15 @@ async def confirm_upload_as_receipt(
                     merchant=merchant,
                     amount=amount_val,
                     date_str=date_str,
+                    lang=lang,
+                    symbol=money.symbol,
                 )
             )
             asyncio.create_task(
                 send_push(
                     token=current_user.push_token,
-                    title="🚨 Anormal Harcama Tespit Edildi",
-                    body=f"{merchant} — ₺{tr_number(amount_val, 0)} tutarındaki işlem alışılmadık görünüyor.",
+                    title="🚨 " + tr(lang, "Anormal Harcama Tespit Edildi"),
+                    body=tr(lang, "{merchant} — ₺{amount} tutarındaki işlem alışılmadık görünüyor.", merchant=merchant, amount=money.text(amount_val, 0)),
                     data={"type": "anomaly", "receipt_id": str(receipt.id)},
                 )
             )
@@ -334,7 +348,11 @@ async def confirm_upload_as_receipt(
         )
     )
     receipt = result2.scalars().first()
-    return receipt
+    out = ReceiptSchema.model_validate(receipt)
+    out.original_amount = receipt.total_amount
+    if receipt.total_amount is not None:
+        out.total_amount = Decimal(f"{money.of(receipt):.2f}")
+    return out
 
 
 @router.delete(

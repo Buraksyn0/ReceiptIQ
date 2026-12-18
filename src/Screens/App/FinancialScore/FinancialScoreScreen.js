@@ -11,6 +11,7 @@ import { AuthContext } from '../../../Context/AuthContext';
 import Colors from '../../../Constants/Colors';
 import { apiUrl } from '../../../Constants/Config';
 import { s, vs, ms } from '../../../Constants/Responsive';
+import { useTx } from '../../../i18n';
 
 // ── Dairesel gauge ──────────────────────────────────────────────────────────
 function ScoreGauge({ score, grade, gradeLabel, gradeColor }) {
@@ -124,6 +125,7 @@ function FactorCard({ factor, colors }) {
 
 // ── Ana ekran ───────────────────────────────────────────────────────────────
 export default function FinancialScoreScreen({ navigation }) {
+  const tx = useTx();
   const { colors } = useTheme();
   const { userToken } = useContext(AuthContext);
   const [data, setData] = useState(null);
@@ -168,12 +170,12 @@ export default function FinancialScoreScreen({ navigation }) {
         >
           <Ionicons name="chevron-back" size={22} color={colors.textMain} />
         </TouchableOpacity>
-        <View style={{ flex: 1 }}>
-          <Text style={{ fontSize: ms(18), fontWeight: '800', color: colors.textMain }}>
-            Finansal Skor
+        <View style={{ flex: 1, marginRight: s(8) }}>
+          <Text numberOfLines={1} adjustsFontSizeToFit style={{ fontSize: ms(18), fontWeight: '800', color: colors.textMain }}>
+            {tx('Finansal Skor')}
           </Text>
           <Text style={{ fontSize: ms(12), color: colors.textSecondary, marginTop: vs(2) }}>
-            Son 30 günün özeti
+            {tx('Son 30 günün özeti')}
           </Text>
         </View>
         <TouchableOpacity
@@ -187,7 +189,7 @@ export default function FinancialScoreScreen({ navigation }) {
         >
           <Ionicons name="sparkles-outline" size={16} color={Colors.primary} />
           <Text style={{ fontSize: ms(13), fontWeight: '700', color: Colors.primary }}>
-            Asistan
+            {tx('Asistan')}
           </Text>
         </TouchableOpacity>
       </View>
@@ -200,7 +202,7 @@ export default function FinancialScoreScreen({ navigation }) {
         <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: s(32) }}>
           <Ionicons name="wifi-outline" size={48} color={colors.placeholder} />
           <Text style={{ color: colors.textSecondary, marginTop: vs(12), fontSize: ms(15), textAlign: 'center' }}>
-            Skor yüklenemedi.
+            {tx('Skor yüklenemedi.')}
           </Text>
           <TouchableOpacity
             onPress={fetchScore}
@@ -209,7 +211,7 @@ export default function FinancialScoreScreen({ navigation }) {
               paddingHorizontal: s(24), paddingVertical: vs(12), borderRadius: s(12),
             }}
           >
-            <Text style={{ color: '#fff', fontWeight: '700', fontSize: ms(14) }}>Tekrar Dene</Text>
+            <Text style={{ color: '#fff', fontWeight: '700', fontSize: ms(14) }}>{tx('Tekrar Dene')}</Text>
           </TouchableOpacity>
         </View>
       ) : data && (
@@ -236,7 +238,7 @@ export default function FinancialScoreScreen({ navigation }) {
               fontSize: ms(14), color: colors.textSecondary,
               textAlign: 'center', marginTop: vs(4),
             }}>
-              100 üzerinden hesaplanan finansal sağlık skorun
+              {tx('100 üzerinden hesaplanan finansal sağlık skorun')}
             </Text>
           </View>
 
@@ -261,10 +263,10 @@ export default function FinancialScoreScreen({ navigation }) {
             </View>
             <View style={{ flex: 1 }}>
               <Text style={{ fontSize: ms(15), fontWeight: '800', color: '#fff' }}>
-                Finansal Asistan
+                {tx('Finansal Asistan')}
               </Text>
               <Text style={{ fontSize: ms(12), color: 'rgba(255,255,255,0.8)', marginTop: vs(2) }}>
-                Skorunu nasıl iyileştireceğini sor
+                {tx('Skorunu nasıl iyileştireceğini sor')}
               </Text>
             </View>
             <Ionicons name="chevron-forward" size={20} color="rgba(255,255,255,0.8)" />
@@ -275,7 +277,7 @@ export default function FinancialScoreScreen({ navigation }) {
             fontSize: ms(15), fontWeight: '700', color: colors.textMain,
             marginBottom: vs(12),
           }}>
-            Faktör Dağılımı
+            {tx('Faktör Dağılımı')}
           </Text>
           {data.factors.map(factor => (
             <FactorCard key={factor.id} factor={factor} colors={colors} />
@@ -288,7 +290,7 @@ export default function FinancialScoreScreen({ navigation }) {
                 fontSize: ms(15), fontWeight: '700', color: colors.textMain,
                 marginTop: vs(8), marginBottom: vs(12),
               }}>
-                Öneriler
+                {tx('Öneriler')}
               </Text>
               <View style={{
                 backgroundColor: colors.card, borderRadius: s(20),

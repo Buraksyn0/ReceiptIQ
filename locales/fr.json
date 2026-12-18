@@ -1,0 +1,7 @@
+{
+  "ios": {
+    "NSCameraUsageDescription": "ReceiptIQ a besoin de l'appareil photo pour scanner vos reçus.",
+    "NSPhotoLibraryUsageDescription": "ReceiptIQ a besoin d'accéder à vos photos pour choisir des images de reçus.",
+    "NSFaceIDUsageDescription": "ReceiptIQ utilise Face ID pour une connexion rapide et sécurisée."
+  }
+}

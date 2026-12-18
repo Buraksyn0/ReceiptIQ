@@ -91,6 +91,7 @@ test('başarılı girişte token backend\'e gönderilmeli ve login çağrılmal�
     identity_token: 'apple-jwt',
     full_name: 'Burak Sayan',
     authorization_code: 'apple-code',
+    language_preference: 'tr',
   });
 });
 

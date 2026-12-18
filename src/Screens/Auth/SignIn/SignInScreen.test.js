@@ -37,16 +37,16 @@ test('ekran render olunca temel elemanlar görünmeli', async () => {
   const { getByText, getByPlaceholderText } = await renderScreen();
 
   expect(getByText('ReceiptIQ')).toBeTruthy();
-  expect(getByPlaceholderText('Email')).toBeTruthy();
-  expect(getByPlaceholderText('Password')).toBeTruthy();
-  expect(getByText('Sign In')).toBeTruthy();
+  expect(getByPlaceholderText('E-posta')).toBeTruthy();
+  expect(getByPlaceholderText('Şifre')).toBeTruthy();
+  expect(getByText('Giriş Yap')).toBeTruthy();
 });
 
 test('boş alanlarla giriş denenirse uyarı gösterilmeli, fetch atılmamalı', async () => {
   global.fetch = jest.fn();
   const { getByText } = await renderScreen();
 
-  await fireEvent.press(getByText('Sign In'));
+  await fireEvent.press(getByText('Giriş Yap'));
 
   expect(global.alert).toHaveBeenCalledWith('Email ve şifre boş olamaz!');
   expect(global.fetch).not.toHaveBeenCalled();
@@ -63,9 +63,9 @@ test('doğru bilgilerle giriş başarılı olursa login() çağrılmalı', async
   const { getByText, getByPlaceholderText } = await renderScreen({ login: loginMock });
 
   // Bu kütüphanenin bu sürümünde fireEvent.* de Promise döndürüyor — hepsini await ediyoruz
-  await fireEvent.changeText(getByPlaceholderText('Email'), 'test@test.com');
-  await fireEvent.changeText(getByPlaceholderText('Password'), 'sifre123');
-  await fireEvent.press(getByText('Sign In'));
+  await fireEvent.changeText(getByPlaceholderText('E-posta'), 'test@test.com');
+  await fireEvent.changeText(getByPlaceholderText('Şifre'), 'sifre123');
+  await fireEvent.press(getByText('Giriş Yap'));
 
   await waitFor(() => {
     expect(loginMock).toHaveBeenCalledWith('sahte-token-123');
@@ -82,9 +82,9 @@ test('e-posta doğrulanmamışsa (403) doğrulama ekranına yönlendirmeli, hata
   );
   const { navigation, getByText, getByPlaceholderText } = await renderScreen();
 
-  await fireEvent.changeText(getByPlaceholderText('Email'), 'Test@Test.com');
-  await fireEvent.changeText(getByPlaceholderText('Password'), 'sifre123');
-  await fireEvent.press(getByText('Sign In'));
+  await fireEvent.changeText(getByPlaceholderText('E-posta'), 'Test@Test.com');
+  await fireEvent.changeText(getByPlaceholderText('Şifre'), 'sifre123');
+  await fireEvent.press(getByText('Giriş Yap'));
 
   await waitFor(() => {
     expect(navigation.navigate).toHaveBeenCalledWith('VerifyEmail', {

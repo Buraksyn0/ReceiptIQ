@@ -4,7 +4,7 @@ import * as ImagePicker from 'expo-image-picker';
 import {
   View, Text, TouchableOpacity, ScrollView,
   Switch, Alert, Modal, Pressable, TextInput, Platform, Image,
-  useWindowDimensions,
+  useWindowDimensions, Linking,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -23,6 +23,8 @@ import { useDateFormat, DATE_FORMATS } from '../../../Context/DateFormatContext'
 import createStyles from './SettingsStyles';
 import { s, vs, ms } from '../../../Constants/Responsive';
 import KeyboardAvoider from '../../../Components/KeyboardAvoider';
+import { useTx } from '../../../i18n';
+import { AI_DATA_LINES, saveAiConsent } from '../../../Components/AiConsent';
 
 function SettingItem({ icon, label, color, onPress, isToggle, value, onToggle, styles, colors, rightLabel }) {
   return (
@@ -60,7 +62,7 @@ function SettingItem({ icon, label, color, onPress, isToggle, value, onToggle, s
   );
 }
 
-function BottomSheetPicker({ visible, onClose, title, items, currentCode, onSelect, colors }) {
+function BottomSheetPicker({ visible, onClose, title, items, currentCode, onSelect, colors, footer }) {
   const { height: screenHeight } = useWindowDimensions();
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
@@ -124,6 +126,7 @@ function BottomSheetPicker({ visible, onClose, title, items, currentCode, onSele
                 );
               })}
             </ScrollView>
+            {footer}
           </View>
         </Pressable>
       </Pressable>
@@ -236,6 +239,7 @@ function CityInput({ label, value, onChange, colors }) {
 }
 
 function PhoneInput({ label, value, onChange, colors }) {
+  const tx = useTx();
   const [pickerVisible, setPickerVisible] = useState(false);
   const [search, setSearch] = useState('');
   const [focused, setFocused] = useState(false);
@@ -345,7 +349,7 @@ function PhoneInput({ label, value, onChange, colors }) {
                   style={{ flex: 1, fontSize: ms(14), color: colors.textMain }}
                   value={search}
                   onChangeText={setSearch}
-                  placeholder="Ülke ara..."
+                  placeholder={tx('Ülke ara...')}
                   placeholderTextColor={colors.placeholder}
                   autoCorrect={false}
                 />
@@ -397,6 +401,7 @@ function PhoneInput({ label, value, onChange, colors }) {
 }
 
 function EditProfileModal({ visible, onClose, user, userToken, apiBaseUrl, t, colors, onSaved }) {
+  const tx = useTx();
   const [fullName, setFullName] = useState(user?.full_name || '');
   const [city, setCity] = useState(user?.city || '');
   const [phone, setPhone] = useState(user?.phone || '');
@@ -417,7 +422,7 @@ function EditProfileModal({ visible, onClose, user, userToken, apiBaseUrl, t, co
   const handlePickAvatar = async () => {
     const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (status !== 'granted') {
-      Alert.alert(t.error, 'Galeriye erişim izni gerekiyor.');
+      Alert.alert(t.error, tx('Galeriye erişim izni gerekiyor.'));
       return;
     }
     const result = await ImagePicker.launchImageLibraryAsync({
@@ -435,7 +440,7 @@ function EditProfileModal({ visible, onClose, user, userToken, apiBaseUrl, t, co
     const trimmedName = fullName.trim();
     if (!trimmedName) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-      Alert.alert(t.error, 'Ad Soyad boş bırakılamaz.');
+      Alert.alert(t.error, tx('Ad Soyad boş bırakılamaz.'));
       return;
     }
     setLoading(true);
@@ -747,6 +752,7 @@ function ChangePasswordModal({ visible, onClose, userEmail, userToken, t, colors
 }
 
 function SettingsScreen({ navigation }) {
+  const tx = useTx();
   const tabBarPadding = useTabBarPadding();
   const { user, userToken, logout, refreshUser, updateUser } = useContext(AuthContext);
   const { isDarkMode, colors } = useTheme();
@@ -845,6 +851,32 @@ function SettingsScreen({ navigation }) {
     }
   };
 
+  const changeAiConsent = async (value) => {
+    try {
+      await saveAiConsent(userToken, value);
+      await refreshUser?.();
+    } catch {
+      Alert.alert(t.error, t.serverError);
+    }
+  };
+
+  // Açarken neyin nereye gittiği söylenip onay alınır; kapatmak tek dokunuş
+  const handleAiToggle = () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    if (user?.ai_consent === true) {
+      changeAiConsent(false);
+      return;
+    }
+    Alert.alert(
+      tx('Yapay zekâ özellikleri'),
+      AI_DATA_LINES.map((line) => tx(line)).join('\n\n'),
+      [
+        { text: tx('Vazgeç'), style: 'cancel' },
+        { text: tx('İzin veriyorum'), onPress: () => changeAiConsent(true) },
+      ],
+    );
+  };
+
   const handleDeleteAccount = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
     Alert.alert(
@@ -896,7 +928,7 @@ function SettingsScreen({ navigation }) {
     flag: c.flag,
   }));
 
-  const displayName = user?.full_name || 'Kullanıcı';
+  const displayName = user?.full_name || tx('Kullanıcı');
   const displayEmail = user?.email || '—';
   const displayCity = user?.city;
   const displayPhone = user?.phone;
@@ -1014,7 +1046,7 @@ function SettingsScreen({ navigation }) {
 
         <SettingItem
           icon="pricetags-outline"
-          label="Etiketlerim"
+          label={tx('Etiketlerim')}
           color="#8B5CF6"
           onPress={() => navigation.navigate('Tags')}
           styles={styles}
@@ -1047,6 +1079,17 @@ function SettingsScreen({ navigation }) {
             colors={colors}
           />
         )}
+
+        <SettingItem
+          icon="sparkles-outline"
+          label={tx('Yapay zekâ özellikleri')}
+          color={Colors.primary}
+          isToggle
+          value={user?.ai_consent === true}
+          onToggle={handleAiToggle}
+          styles={styles}
+          colors={colors}
+        />
 
         <SettingItem
           icon="shield-checkmark-outline"
@@ -1112,6 +1155,15 @@ function SettingsScreen({ navigation }) {
         currentCode={currency}
         onSelect={handleCurrencySelect}
         colors={colors}
+        footer={(
+          // Kur servisinin ücretsiz kullanım şartı: kaynak belirtilmeli
+          <Text
+            style={{ fontSize: ms(12), color: colors.textSecondary, textAlign: 'center', paddingTop: vs(12) }}
+            onPress={() => Linking.openURL('https://www.exchangerate-api.com')}
+          >
+            Rates By Exchange Rate API
+          </Text>
+        )}
       />
 
       {/* Tarih Formatı Seçici */}

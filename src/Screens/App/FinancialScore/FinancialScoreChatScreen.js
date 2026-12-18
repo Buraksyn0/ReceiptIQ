@@ -11,6 +11,8 @@ import { apiUrl } from '../../../Constants/Config';
 import { AuthContext } from '../../../Context/AuthContext';
 import { useTheme } from '../../../Context/ThemeContext';
 import { s, vs, ms } from '../../../Constants/Responsive';
+import { useTx } from '../../../i18n';
+import ReportAnswerButton from '../../../Components/ReportAnswerButton';
 
 const QUICK_QUESTIONS = [
   'Skorumu nasıl A yapabilirim?',
@@ -22,6 +24,7 @@ const QUICK_QUESTIONS = [
 ];
 
 export default function FinancialScoreChatScreen({ navigation }) {
+  const tx = useTx();
   const { userToken } = useContext(AuthContext);
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
@@ -31,7 +34,7 @@ export default function FinancialScoreChatScreen({ navigation }) {
     {
       id: '0',
       role: 'assistant',
-      text: 'Merhaba! Ben senin finansal sağlık asistanınım 💚\n\nFinansal skorun, harcamaların, bütçen veya tasarruf alışkanlıkların hakkında her türlü soruyu sorabilirsin. Gerçek verilerine bakarak sana özel yanıtlar üreteceğim.',
+      text: tx('Merhaba! Ben senin finansal sağlık asistanınım 💚\n\nFinansal skorun, harcamaların, bütçen veya tasarruf alışkanlıkların hakkında her türlü soruyu sorabilirsin. Gerçek verilerine bakarak sana özel yanıtlar üreteceğim.'),
     },
   ]);
   const [input, setInput] = useState('');
@@ -70,15 +73,15 @@ export default function FinancialScoreChatScreen({ navigation }) {
         body: JSON.stringify({ question: text, history }),
       });
       const data = await res.json();
-      const answer = res.ok ? (data.answer || 'Yanıt alınamadı.') : 'Bir hata oluştu.';
+      const answer = res.ok ? (data.answer || tx('Yanıt alınamadı.')) : tx('Bir hata oluştu.');
       setMessages(prev => [
         ...prev,
-        { id: (Date.now() + 1).toString(), role: 'assistant', text: answer },
+        { id: (Date.now() + 1).toString(), role: 'assistant', text: answer, ai: res.ok, question: text },
       ]);
     } catch {
       setMessages(prev => [
         ...prev,
-        { id: (Date.now() + 1).toString(), role: 'assistant', text: 'Bağlantı hatası. Lütfen tekrar dene.' },
+        { id: (Date.now() + 1).toString(), role: 'assistant', text: tx('Bağlantı hatası. Lütfen tekrar dene.') },
       ]);
     } finally {
       setLoading(false);
@@ -98,8 +101,8 @@ export default function FinancialScoreChatScreen({ navigation }) {
             <Ionicons name="analytics" size={16} color="#fff" />
           </View>
           <View>
-            <Text style={styles.headerTitle}>Finansal Asistan</Text>
-            <Text style={styles.headerSub}>Verilerine göre yanıt veriyor</Text>
+            <Text style={styles.headerTitle}>{tx('Finansal Asistan')}</Text>
+            <Text style={styles.headerSub}>{tx('Verilerine göre yanıt veriyor')}</Text>
           </View>
         </View>
         <View style={{ width: s(40) }} />
@@ -144,6 +147,7 @@ export default function FinancialScoreChatScreen({ navigation }) {
                 ]}>
                   {msg.text}
                 </Text>
+                {msg.ai && <ReportAnswerButton answer={msg.text} question={msg.question} source="score" />}
               </View>
             </View>
           ))}
@@ -155,10 +159,10 @@ export default function FinancialScoreChatScreen({ navigation }) {
                 <TouchableOpacity
                   key={q}
                   style={styles.quickRow}
-                  onPress={() => sendMessage(q)}
+                  onPress={() => sendMessage(tx(q))}
                   disabled={loading}
                 >
-                  <Text style={styles.quickRowText}>{q}</Text>
+                  <Text style={styles.quickRowText}>{tx(q)}</Text>
                   <Ionicons name="arrow-forward" size={14} color={Colors.primary} />
                 </TouchableOpacity>
               ))}
@@ -173,7 +177,7 @@ export default function FinancialScoreChatScreen({ navigation }) {
               <View style={[styles.bubbleContent, styles.assistantContent, styles.typingBubble]}>
                 <ActivityIndicator size="small" color={Colors.primary} />
                 <Text style={[styles.assistantText, { marginLeft: s(8), fontSize: ms(13) }]}>
-                  Analiz ediliyor…
+                  {tx('Analiz ediliyor…')}
                 </Text>
               </View>
             </View>
@@ -184,7 +188,7 @@ export default function FinancialScoreChatScreen({ navigation }) {
         <View style={styles.inputRow}>
           <TextInput
             style={styles.input}
-            placeholder="Finansal durumun hakkında sor…"
+            placeholder={tx('Finansal durumun hakkında sor…')}
             placeholderTextColor={colors.placeholder}
             value={input}
             onChangeText={setInput}

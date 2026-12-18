@@ -16,7 +16,9 @@ from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from apscheduler.triggers.cron import CronTrigger
 from sqlalchemy import select, func
 
+from app.services.money import get_rates, money_for
 from app.core.formatting import tr_number
+from app.core.i18n import tr
 from app.db.session import AsyncSessionLocal
 from app.models.recurring import RecurringTransaction
 from app.models.receipt import Receipt
@@ -52,7 +54,7 @@ def _next_date_after(current: datetime, frequency: str) -> datetime:
         return current.replace(year=year, month=month, day=day)
 
 
-async def _send_push_notifications(user_items: dict[str, list]) -> None:
+async def _send_push_notifications(user_items: dict[str, list], languages: dict[str, str] | None = None) -> None:
     """
     Expo Push API'ye toplu bildirim gönderir.
     user_items: {push_token: [item_name, ...]}
@@ -61,14 +63,15 @@ async def _send_push_notifications(user_items: dict[str, list]) -> None:
     for token, names in user_items.items():
         if not token or not token.startswith("ExponentPushToken"):
             continue
+        lang = (languages or {}).get(token)
         if len(names) == 1:
-            title = "Otomatik Ödeme İşlendi 💳"
-            body = f"{names[0]} ödemeni otomatik olarak kaydettik."
+            title = tr(lang, "Otomatik Ödeme İşlendi 💳")
+            body = tr(lang, "{name} ödemeni otomatik olarak kaydettik.", name=names[0])
         else:
-            title = f"{len(names)} Otomatik Ödeme İşlendi 💳"
+            title = tr(lang, "{count} Otomatik Ödeme İşlendi 💳", count=len(names))
             body = ", ".join(names[:3])
             if len(names) > 3:
-                body += f" ve {len(names) - 3} diğeri"
+                body += tr(lang, " ve {count} diğeri", count=len(names) - 3)
 
         messages.append({
             "to": token,
@@ -98,6 +101,7 @@ async def process_all_recurring():
     now = datetime.utcnow()
     processed = 0
     # push_token → işlem adları listesi
+    languages: dict[str, str] = {}
     user_notifications: dict[str, list] = defaultdict(list)
 
     async with AsyncSessionLocal() as db:
@@ -118,15 +122,20 @@ async def process_all_recurring():
             # Kullanıcı tokenlarını tek seferde çek
             user_ids = list({item.user_id for item in due_items})
             users_result = await db.execute(
-                select(User.id, User.push_token).where(User.id.in_(user_ids))
+                select(User.id, User.push_token, User.language_preference).where(User.id.in_(user_ids))
             )
-            token_map = {str(row.id): row.push_token for row in users_result}
+            users = users_result.all()
+            token_map = {str(row.id): row.push_token for row in users}
+            languages = {row.push_token: row.language_preference for row in users}
 
+            rates = await get_rates()
             for item in due_items:
                 new_receipt = Receipt(
                     user_id=item.user_id,
                     merchant_name=item.merchant_name,
                     total_amount=item.amount,
+                    currency=item.currency,
+                    fx_rate=rates.get(item.currency, 1),
                     category=item.category,
                     receipt_type=item.receipt_type,
                     receipt_date=now,
@@ -150,7 +159,7 @@ async def process_all_recurring():
             return
 
     # DB commit sonrası push gönder
-    await _send_push_notifications(user_notifications)
+    await _send_push_notifications(user_notifications, languages)
 
 
 async def retrain_ml_model():
@@ -197,9 +206,11 @@ async def send_weekly_summary():
                 if not user.push_token or not user.push_token.startswith("ExponentPushToken"):
                     continue
 
+                money = await money_for(user.currency_preference)
+
                 # Bu haftanın toplam gideri
                 this_result = await db.execute(
-                    select(func.sum(Receipt.total_amount)).where(
+                    select(func.sum(money.expr(Receipt.total_amount, Receipt))).where(
                         Receipt.user_id == user.id,
                         Receipt.receipt_type == "expense",
                         Receipt.total_amount > 0,
@@ -211,7 +222,7 @@ async def send_weekly_summary():
 
                 # Geçen haftanın toplam gideri
                 last_result = await db.execute(
-                    select(func.sum(Receipt.total_amount)).where(
+                    select(func.sum(money.expr(Receipt.total_amount, Receipt))).where(
                         Receipt.user_id == user.id,
                         Receipt.receipt_type == "expense",
                         Receipt.total_amount > 0,
@@ -229,18 +240,18 @@ async def send_weekly_summary():
                 if last_total > 0:
                     change = ((this_total - last_total) / last_total) * 100
                     if change > 0:
-                        trend = f"geçen haftadan %{abs(change):.0f} fazla"
+                        trend = tr(user.language_preference, "geçen haftadan %{pct} fazla", pct=f"{abs(change):.0f}")
                     elif change < 0:
-                        trend = f"geçen haftadan %{abs(change):.0f} az"
+                        trend = tr(user.language_preference, "geçen haftadan %{pct} az", pct=f"{abs(change):.0f}")
                     else:
-                        trend = "geçen haftayla aynı"
-                    body = f"Bu hafta {tr_number(this_total, 0)}₺ harcadın — {trend} 📊"
+                        trend = tr(user.language_preference, "geçen haftayla aynı")
+                    body = tr(user.language_preference, "Bu hafta {total} harcadın — {trend} 📊", total=money.text(this_total, 0), trend=trend)
                 else:
-                    body = f"Bu hafta toplam {tr_number(this_total, 0)}₺ harcadın 📊"
+                    body = tr(user.language_preference, "Bu hafta toplam {total} harcadın 📊", total=money.text(this_total, 0))
 
                 messages.append({
                     "to": user.push_token,
-                    "title": "Haftalık Özet",
+                    "title": tr(user.language_preference, "Haftalık Özet"),
                     "body": body,
                     "sound": "default",
                     "data": {"type": "weekly_summary"},

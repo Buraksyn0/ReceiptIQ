@@ -8,8 +8,9 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 
+from app.services.money import Money
 from app.api import deps
-from app.core.formatting import TR_MONTHS
+from app.core.i18n import month_label, tr
 from app.services.savings import net_saved, receipts_since_goal
 from app.models.user import User
 from app.models.savings_goal import SavingsGoal
@@ -35,6 +36,12 @@ async def _send_milestone_push(push_token: str, title: str, body: str) -> None:
 router = APIRouter()
 
 
+def _present(goal: SavingsGoal, money: Money) -> SavingsGoalOut:
+    out = SavingsGoalOut.model_validate(goal)
+    out.target_amount = money.of(goal, "target_amount")
+    return out
+
+
 async def _get_owned(goal_id: UUID, db: AsyncSession, user: User) -> SavingsGoal:
     result = await db.execute(
         select(SavingsGoal).where(
@@ -52,6 +59,7 @@ async def _get_owned(goal_id: UUID, db: AsyncSession, user: User) -> SavingsGoal
 async def get_active_goal(
     db: AsyncSession = Depends(deps.get_db),
     current_user: User = Depends(deps.get_current_user),
+    money: Money = Depends(deps.get_money),
 ):
     """Kullanıcının aktif tasarruf hedefini döner. Yoksa null."""
     result = await db.execute(
@@ -60,13 +68,15 @@ async def get_active_goal(
             SavingsGoal.is_active == True,
         ).order_by(SavingsGoal.created_at.desc()).limit(1)
     )
-    return result.scalars().first()
+    goal = result.scalars().first()
+    return _present(goal, money) if goal else None
 
 
 @router.get("/", response_model=List[SavingsGoalOut])
 async def list_goals(
     db: AsyncSession = Depends(deps.get_db),
     current_user: User = Depends(deps.get_current_user),
+    money: Money = Depends(deps.get_money),
 ):
     """Kullanıcının tüm tasarruf hedeflerini listele."""
     result = await db.execute(
@@ -74,7 +84,7 @@ async def list_goals(
         .where(SavingsGoal.user_id == current_user.id)
         .order_by(SavingsGoal.created_at.desc())
     )
-    return result.scalars().all()
+    return [_present(g, money) for g in result.scalars().all()]
 
 
 @router.post("/", response_model=SavingsGoalOut, status_code=status.HTTP_201_CREATED)
@@ -82,6 +92,7 @@ async def create_goal(
     data: SavingsGoalCreate,
     db: AsyncSession = Depends(deps.get_db),
     current_user: User = Depends(deps.get_current_user),
+    money: Money = Depends(deps.get_money),
 ):
     """Yeni tasarruf hedefi oluştur. Varsa mevcut aktif hedefi pasife alır."""
     # Mevcut aktif hedefi pasife al
@@ -97,10 +108,11 @@ async def create_goal(
         db.add(g)
 
     obj = SavingsGoal(**data.model_dump(), user_id=current_user.id)
+    money.stamp(obj)
     db.add(obj)
     await db.commit()
     await db.refresh(obj)
-    return obj
+    return _present(obj, money)
 
 
 @router.patch("/{goal_id}", response_model=SavingsGoalOut)
@@ -109,15 +121,19 @@ async def update_goal(
     data: SavingsGoalUpdate,
     db: AsyncSession = Depends(deps.get_db),
     current_user: User = Depends(deps.get_current_user),
+    money: Money = Depends(deps.get_money),
 ):
     """Tasarruf hedefini güncelle."""
     obj = await _get_owned(goal_id, db, current_user)
     for field, value in data.model_dump(exclude_unset=True).items():
-        setattr(obj, field, value)
+        if field == "target_amount":
+            money.assign(obj, field, value)
+        else:
+            setattr(obj, field, value)
     db.add(obj)
     await db.commit()
     await db.refresh(obj)
-    return obj
+    return _present(obj, money)
 
 
 @router.delete("/{goal_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -137,6 +153,7 @@ async def delete_goal(
 async def get_goal_progress(
     db: AsyncSession = Depends(deps.get_db),
     current_user: User = Depends(deps.get_current_user),
+    money: Money = Depends(deps.get_money),
 ):
     """
     Aktif hedef + zengin istatistikler:
@@ -162,9 +179,9 @@ async def get_goal_progress(
                 "estimated_months": None, "on_track": "no_deadline", "required_monthly": None}
 
     receipts = await receipts_since_goal(db, current_user.id, goal)
-    saved_amount = net_saved(receipts)
+    saved_amount = net_saved(receipts, money)
 
-    target = float(goal.target_amount)
+    target = money.of(goal, "target_amount")
     progress_percent = min(round((saved_amount / target) * 100, 1), 100) if target > 0 else 0
 
     # --- Aylık tasarruf dökümü (son 6 ay) ---
@@ -174,9 +191,9 @@ async def get_goal_progress(
         if not key:
             continue
         if r.receipt_type == "income":
-            monthly_map[key]["income"] += float(r.total_amount)
+            monthly_map[key]["income"] += money.of(r)
         else:
-            monthly_map[key]["expense"] += float(r.total_amount)
+            monthly_map[key]["expense"] += money.of(r)
 
     # Kaydı olan aylar; aşağıdaki okumalar defaultdict'e boş ay eklediği için önceden alınır
     recorded_months = set(monthly_map)
@@ -191,7 +208,7 @@ async def get_goal_progress(
         net = monthly_map[mk]["income"] - monthly_map[mk]["expense"]
         months.append({
             "month": mk,
-            "label": TR_MONTHS[month],
+            "label": month_label(current_user.language_preference, month),
             "net": round(net, 2),
         })
 
@@ -233,15 +250,16 @@ async def get_goal_progress(
 
     if new_milestone > prev_milestone and current_user.push_token:
         emoji_map = {25: "🎯", 50: "🔥", 75: "💪", 100: "🏆"}
+        lang = current_user.language_preference
         msg_map = {
-            25: f"'{goal.title}' hedefinin %25'ine ulaştın!",
-            50: f"'{goal.title}' hedefinin yarısına geldin!",
-            75: f"'{goal.title}' hedefinin %75'ini tamamladın!",
-            100: f"'{goal.title}' hedefine ulaştın! Tebrikler!",
+            25: tr(lang, "'{title}' hedefinin %25'ine ulaştın!", title=goal.title),
+            50: tr(lang, "'{title}' hedefinin yarısına geldin!", title=goal.title),
+            75: tr(lang, "'{title}' hedefinin %75'ini tamamladın!", title=goal.title),
+            100: tr(lang, "'{title}' hedefine ulaştın! Tebrikler!", title=goal.title),
         }
         await _send_milestone_push(
             current_user.push_token,
-            f"{emoji_map[new_milestone]} Tasarruf Hedefi",
+            f"{emoji_map[new_milestone]} " + tr(lang, "Tasarruf Hedefi"),
             msg_map[new_milestone],
         )
         goal.notified_milestone = new_milestone
@@ -249,7 +267,7 @@ async def get_goal_progress(
         await db.commit()
 
     return {
-        "goal": SavingsGoalOut.model_validate(goal),
+        "goal": _present(goal, money),
         "saved_amount": saved_amount,
         "progress_percent": progress_percent,
         "monthly_savings": months,

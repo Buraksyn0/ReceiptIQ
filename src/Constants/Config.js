@@ -23,7 +23,9 @@ export const API_PREFIX = '/api/v1';
 export function apiUrl(path) {
   // path "/receipts/" gibi başlangıç slash'ıyla gelmeli
   const normalized = path.startsWith('/') ? path : `/${path}`;
-  return `${API_BASE_URL}${API_PREFIX}${normalized}`;
+  // mc=1: "tutarları kullanıcının para biriminde ver" (eski sürümler TL alır)
+  const separator = normalized.includes('?') ? '&' : '?';
+  return `${API_BASE_URL}${API_PREFIX}${normalized}${separator}mc=1`;
 }
 
 export default { API_BASE_URL, API_PREFIX, apiUrl };

@@ -6,7 +6,9 @@
 // önceki ayın bütçesine/raporuna sayılırdı. Öğlen 12:00 hiçbir saat diliminde
 // günü kaydırmaz.
 //
-// Bugünün tarihi seçiliyse gerçek an korunur (ör. fişin kaydedildiği saat).
+// Bugünün tarihi seçiliyse gerçek an korunur (ör. fişin kaydedildiği saat) — ama
+// yalnızca o an UTC'de de aynı güne düşüyorsa. Taranan fişin "bugün 00:00" tarihi
+// ya da gece yarısından hemen sonraki bir kayıt UTC'de düne düşer; onlar da 12:00 olur.
 export const toReceiptDateISO = (date, now = new Date()) => {
   const d = date instanceof Date ? date : new Date(date);
   const sameDay =
@@ -14,6 +16,6 @@ export const toReceiptDateISO = (date, now = new Date()) => {
     d.getMonth() === now.getMonth() &&
     d.getDate() === now.getDate();
 
-  if (sameDay) return d.toISOString();
+  if (sameDay && d.getUTCDate() === d.getDate()) return d.toISOString();
   return new Date(d.getFullYear(), d.getMonth(), d.getDate(), 12, 0, 0).toISOString();
 };

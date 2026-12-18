@@ -16,8 +16,10 @@ import { CATEGORIES } from '../../../Constants/Categories';
 import { useCurrency } from '../../../Context/CurrencyContext';
 import * as Haptics from 'expo-haptics';
 import KeyboardAvoider from '../../../Components/KeyboardAvoider';
+import { useTx, dateLocale } from '../../../i18n';
 
 function AddReceiptScreen({ navigation }) {
+  const tx = useTx();
   const { userToken } = useContext(AuthContext);
   const { currencySymbol } = useCurrency();
   
@@ -51,7 +53,8 @@ function AddReceiptScreen({ navigation }) {
   const filteredCategories = useMemo(() => {
     if (!searchQuery) return CATEGORIES;
     return CATEGORIES.filter(cat => 
-      cat.label.toLowerCase().includes(searchQuery.toLowerCase())
+      cat.label.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      tx(cat.label).toLowerCase().includes(searchQuery.toLowerCase())
     );
   }, [searchQuery]);
 
@@ -76,7 +79,7 @@ function AddReceiptScreen({ navigation }) {
   const handleSave = async () => {
     if (!merchantName || !amount) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-      Alert.alert("Eksik Bilgi", "Lütfen tüm alanları doldur!");
+      Alert.alert(tx('Eksik Bilgi'), tx('Lütfen tüm alanları doldur!'));
       return;
     }
 
@@ -106,19 +109,19 @@ function AddReceiptScreen({ navigation }) {
       if (response.ok) {
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
         navigation.goBack();
-        Alert.alert("Başarılı ✓", "İşlem kaydedildi!");
+        Alert.alert(tx('Başarılı ✓'), tx('İşlem kaydedildi!'));
       } else {
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-        let detail = `Sunucu hatası (${response.status})`;
+        let detail = tx('Sunucu hatası ({p0})', { p0: response.status });
         try {
           const errBody = await response.json();
           if (errBody?.detail) detail = JSON.stringify(errBody.detail);
         } catch (_) {}
-        Alert.alert("Hata", detail);
+        Alert.alert(tx('Hata'), detail);
       }
     } catch (error) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-      Alert.alert("Hata", `Bağlantı sorunu: ${error.message}`);
+      Alert.alert(tx('Hata'), tx('Bağlantı sorunu: {p0}', { p0: error.message }));
     } finally {
       setLoading(false);
     }
@@ -134,7 +137,7 @@ function AddReceiptScreen({ navigation }) {
               <TouchableOpacity style={styles.closeBtn} onPress={() => navigation.goBack()}>
                 <Ionicons name="close" size={24} color={Colors.textMain} />
               </TouchableOpacity>
-              <Text style={styles.headerTitle}>Yeni İşlem</Text>
+              <Text style={styles.headerTitle}>{tx('Yeni İşlem')}</Text>
               <View style={{ width: 40 }} />
             </View>
 
@@ -148,23 +151,23 @@ function AddReceiptScreen({ navigation }) {
               <View style={styles.typeSelector}>
                 <TouchableOpacity style={[styles.typeBtn, type === 'expense' && styles.activeExpense]} onPress={() => setType('expense')}>
                   <Ionicons name="arrow-up-circle" size={20} color={type === 'expense' ? '#fff' : '#8E8E93'} />
-                  <Text style={[styles.typeText, type === 'expense' && styles.activeText]}>Gider</Text>
+                  <Text style={[styles.typeText, type === 'expense' && styles.activeText]}>{tx('Gider')}</Text>
                 </TouchableOpacity>
                 <TouchableOpacity style={[styles.typeBtn, type === 'income' && styles.activeIncome]} onPress={() => setType('income')}>
                   <Ionicons name="arrow-down-circle" size={20} color={type === 'income' ? '#fff' : '#8E8E93'} />
-                  <Text style={[styles.typeText, type === 'income' && styles.activeText]}>Gelir</Text>
+                  <Text style={[styles.typeText, type === 'income' && styles.activeText]}>{tx('Gelir')}</Text>
                 </TouchableOpacity>
               </View>
 
               <View style={styles.inputCard}>
                 
-                <Text style={styles.label}>KATEGORİ</Text>
+                <Text style={styles.label}>{tx('KATEGORİ')}</Text>
                 <TouchableOpacity style={styles.categoryTrigger} onPress={() => setShowCatModal(true)}>
                   <View style={styles.triggerLeft}>
                     <View style={[styles.triggerIconBox, { backgroundColor: selectedCat.color + '15' }]}>
                       <Ionicons name={selectedCat.icon} size={20} color={selectedCat.color} />
                     </View>
-                    <Text style={styles.triggerText}>{selectedCat.label}</Text>
+                    <Text style={styles.triggerText}>{tx(selectedCat.label)}</Text>
                   </View>
                   <Ionicons name="chevron-down" size={20} color="#A0A3BD" />
                 </TouchableOpacity>
@@ -175,7 +178,7 @@ function AddReceiptScreen({ navigation }) {
                     <Ionicons name="pencil" size={20} color={selectedCat.color} style={styles.inputIcon} />
                     <TextInput 
                       style={styles.input} 
-                      placeholder="Kendi kategorinizi yazın..." 
+                      placeholder={tx('Kendi kategorinizi yazın...')} 
                       placeholderTextColor="#ADB5BD" 
                       value={customCategory} 
                       onChangeText={setCustomCategory} 
@@ -184,27 +187,27 @@ function AddReceiptScreen({ navigation }) {
                   </View>
                 )}
 
-                <Text style={styles.label}>AÇIKLAMA / MAĞAZA</Text>
+                <Text style={styles.label}>{tx('AÇIKLAMA / MAĞAZA')}</Text>
                 <View style={styles.inputWrapper}>
                   <Ionicons name="briefcase-outline" size={20} color="#6C757D" style={styles.inputIcon} />
-                  <TextInput style={styles.input} placeholder="Örn: Starbucks, Migros..." placeholderTextColor="#ADB5BD" value={merchantName} onChangeText={setMerchantName} onFocus={scrollFormIntoView} />
+                  <TextInput style={styles.input} placeholder={tx('Örn: Starbucks, Migros...')} placeholderTextColor="#ADB5BD" value={merchantName} onChangeText={setMerchantName} onFocus={scrollFormIntoView} />
                 </View>
 
-                <Text style={styles.label}>TUTAR ({currencySymbol})</Text>
+                <Text style={styles.label}>{tx('TUTAR (')}{currencySymbol})</Text>
                 <View style={styles.inputWrapper}>
                   <Text style={styles.currencyPrefix}>{currencySymbol}</Text>
                   <TextInput style={[styles.input, { fontWeight: '700', fontSize: 20 }]} placeholder="0,00" placeholderTextColor="#ADB5BD" onFocus={scrollFormIntoView} keyboardType="decimal-pad" value={amountDisplay} onChangeText={handleAmountChange} />
                 </View>
 
-                <Text style={styles.label}>TARİH</Text>
+                <Text style={styles.label}>{tx('TARİH')}</Text>
                 <TouchableOpacity style={styles.datePickerBtn} onPress={() => setShowDatePicker(true)}>
                   <Ionicons name="calendar-outline" size={22} color={Colors.primary} />
-                  <Text style={styles.dateText}>{date.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' })}</Text>
+                  <Text style={styles.dateText}>{date.toLocaleDateString(dateLocale(), { day: 'numeric', month: 'long', year: 'numeric' })}</Text>
                 </TouchableOpacity>
               </View>
 
               <TouchableOpacity style={styles.saveBtn} onPress={handleSave} disabled={loading}>
-                {loading ? <ActivityIndicator color="#fff" /> : <Text style={styles.saveBtnText}>Kaydet</Text>}
+                {loading ? <ActivityIndicator color="#fff" /> : <Text style={styles.saveBtnText}>{tx('Kaydet')}</Text>}
               </TouchableOpacity>
             </ScrollView>
 
@@ -214,7 +217,7 @@ function AddReceiptScreen({ navigation }) {
                 <Pressable onPress={() => {}} style={styles.bottomSheet}>
                   <View style={styles.dragHandle} />
                   <View style={styles.sheetHeader}>
-                    <Text style={styles.sheetTitle}>Kategori Seç</Text>
+                    <Text style={styles.sheetTitle}>{tx('Kategori Seç')}</Text>
                     <TouchableOpacity onPress={() => setShowCatModal(false)}>
                       <Ionicons name="close-circle" size={28} color="#E2E8F0" />
                     </TouchableOpacity>
@@ -222,7 +225,7 @@ function AddReceiptScreen({ navigation }) {
 
                   <View style={styles.searchBar}>
                     <Ionicons name="search" size={20} color="#A0A3BD" style={{ marginRight: 10 }} />
-                    <TextInput style={styles.searchInput} placeholder="Kategori Ara..." placeholderTextColor="#ADB5BD" value={searchQuery} onChangeText={setSearchQuery} autoCorrect={false} />
+                    <TextInput style={styles.searchInput} placeholder={tx('Kategori Ara...')} placeholderTextColor="#ADB5BD" value={searchQuery} onChangeText={setSearchQuery} autoCorrect={false} />
                   </View>
 
                   <FlatList
@@ -246,7 +249,7 @@ function AddReceiptScreen({ navigation }) {
                         <View style={[styles.gridIconBox, { backgroundColor: item.color + '15' }]}>
                           <Ionicons name={item.icon} size={24} color={item.color} />
                         </View>
-                        <Text style={[styles.gridText, selectedCat.id === item.id && { color: item.color, fontWeight: '700' }]}>{item.label}</Text>
+                        <Text style={[styles.gridText, selectedCat.id === item.id && { color: item.color, fontWeight: '700' }]}>{tx(item.label)}</Text>
                       </TouchableOpacity>
                     )}
                   />
@@ -260,10 +263,10 @@ function AddReceiptScreen({ navigation }) {
                 <Pressable style={styles.modalOverlay} onPress={() => setShowDatePicker(false)}>
                   <Pressable onPress={() => {}} style={styles.modalContent}>
                     <View style={styles.modalHeader}>
-                      <TouchableOpacity onPress={() => setShowDatePicker(false)}><Text style={styles.modalBtnText}>Vazgeç</Text></TouchableOpacity>
-                      <TouchableOpacity onPress={() => setShowDatePicker(false)}><Text style={[styles.modalBtnText, { fontWeight: '800' }]}>Bitti</Text></TouchableOpacity>
+                      <TouchableOpacity onPress={() => setShowDatePicker(false)}><Text style={styles.modalBtnText}>{tx('Vazgeç')}</Text></TouchableOpacity>
+                      <TouchableOpacity onPress={() => setShowDatePicker(false)}><Text style={[styles.modalBtnText, { fontWeight: '800' }]}>{tx('Bitti')}</Text></TouchableOpacity>
                     </View>
-                    <DateTimePicker value={date} mode="date" display="inline" onChange={onDateChange} locale="tr-TR" />
+                    <DateTimePicker value={date} mode="date" display="inline" onChange={onDateChange} locale={dateLocale()} />
                   </Pressable>
                 </Pressable>
               </Modal>

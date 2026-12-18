@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, delete
 
+from app.services.money import Money
 from app.api import deps
 from app.models.user import User
 from app.models.recurring import RecurringTransaction
@@ -51,6 +52,12 @@ async def _send_push_notification(push_token: str, names: list[str]) -> None:
 router = APIRouter()
 
 
+def _present(item: RecurringTransaction, money: Money) -> RecurringOut:
+    out = RecurringOut.model_validate(item)
+    out.amount = money.of(item, "amount")
+    return out
+
+
 def _next_date_after(current: datetime, frequency: str) -> datetime:
     """Bir sonraki tekrar tarihini hesaplar."""
     if frequency == "daily":
@@ -92,6 +99,7 @@ async def _get_owned(
 async def list_recurring(
     db: AsyncSession = Depends(deps.get_db),
     current_user: User = Depends(deps.get_current_user),
+    money: Money = Depends(deps.get_money),
 ):
     """Kullanıcının tüm tekrarlayan işlemlerini listele."""
     result = await db.execute(
@@ -99,7 +107,7 @@ async def list_recurring(
         .where(RecurringTransaction.user_id == current_user.id)
         .order_by(RecurringTransaction.next_date)
     )
-    return result.scalars().all()
+    return [_present(r, money) for r in result.scalars().all()]
 
 
 @router.post("/", response_model=RecurringOut, status_code=status.HTTP_201_CREATED)
@@ -107,13 +115,15 @@ async def create_recurring(
     data: RecurringCreate,
     db: AsyncSession = Depends(deps.get_db),
     current_user: User = Depends(deps.get_current_user),
+    money: Money = Depends(deps.get_money),
 ):
     """Yeni tekrarlayan işlem oluştur."""
     obj = RecurringTransaction(**data.model_dump(), user_id=current_user.id)
+    money.stamp(obj)
     db.add(obj)
     await db.commit()
     await db.refresh(obj)
-    return obj
+    return _present(obj, money)
 
 
 @router.patch("/{recurring_id}", response_model=RecurringOut)
@@ -122,15 +132,19 @@ async def update_recurring(
     data: RecurringUpdate,
     db: AsyncSession = Depends(deps.get_db),
     current_user: User = Depends(deps.get_current_user),
+    money: Money = Depends(deps.get_money),
 ):
     """Tekrarlayan işlemi güncelle (aktif/pasif dahil)."""
     obj = await _get_owned(recurring_id, db, current_user)
     for field, value in data.model_dump(exclude_unset=True).items():
-        setattr(obj, field, value)
+        if field == "amount":
+            money.assign(obj, field, value)
+        else:
+            setattr(obj, field, value)
     db.add(obj)
     await db.commit()
     await db.refresh(obj)
-    return obj
+    return _present(obj, money)
 
 
 @router.delete("/{recurring_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -150,6 +164,7 @@ async def delete_recurring(
 async def check_and_apply_recurring(
     db: AsyncSession = Depends(deps.get_db),
     current_user: User = Depends(deps.get_current_user),
+    money: Money = Depends(deps.get_money),
 ):
     """
     Vadesi gelen aktif tekrarlayan işlemleri otomatik fişe çevirir
@@ -173,6 +188,8 @@ async def check_and_apply_recurring(
             user_id=current_user.id,
             merchant_name=item.merchant_name,
             total_amount=item.amount,
+            currency=item.currency,
+            fx_rate=money.rates.get(item.currency, 1),
             category=item.category,
             receipt_type=item.receipt_type,
             receipt_date=now,
@@ -194,4 +211,4 @@ async def check_and_apply_recurring(
         names = [item.merchant_name for item in applied]
         await _send_push_notification(current_user.push_token, names)
 
-    return applied
+    return [_present(item, money) for item in applied]

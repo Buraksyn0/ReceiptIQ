@@ -6,6 +6,13 @@
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
+    "locales": {
+      "tr": "./locales/tr.json",
+      "en": "./locales/en.json",
+      "de": "./locales/de.json",
+      "fr": "./locales/fr.json",
+      "ru": "./locales/ru.json"
+    },
     "newArchEnabled": true,
     "splash": {
       "image": "./assets/splash-icon.png",
@@ -17,9 +24,10 @@
       "bundleIdentifier": "com.buraksayan.receiptiq",
       "usesAppleSignIn": true,
       "infoPlist": {
-        "NSCameraUsageDescription": "ReceiptIQ fişlerinizi tarayabilmek için kameraya erişmesi gerekiyor.",
-        "NSPhotoLibraryUsageDescription": "Fiş görsellerini galerinizden seçebilmek için galeriye erişmesi gerekiyor.",
-        "NSFaceIDUsageDescription": "ReceiptIQ'ya hızlı ve güvenli giriş yapabilmek için Face ID kullanılıyor.",
+        "NSCameraUsageDescription": "ReceiptIQ needs the camera to scan your receipts.",
+        "NSPhotoLibraryUsageDescription": "ReceiptIQ needs access to your photos so you can choose receipt images.",
+        "NSFaceIDUsageDescription": "ReceiptIQ uses Face ID so you can sign in quickly and securely.",
+        "CFBundleAllowMixedLocalizations": true,
         "ITSAppUsesNonExemptEncryption": false
       }
     },
@@ -47,7 +55,7 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "ReceiptIQ fişlerinizi tarayabilmek için kameraya erişmesi gerekiyor.",
+          "cameraPermission": "ReceiptIQ needs the camera to scan your receipts.",
           "microphonePermission": false,
           "recordAudioAndroid": false
         }
@@ -55,13 +63,14 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Fiş görsellerini galerinizden seçebilmek için galeriye erişmesi gerekiyor."
+          "photosPermission": "ReceiptIQ needs access to your photos so you can choose receipt images."
         }
       ],
       "expo-asset",
       "expo-notifications",
       "expo-local-authentication",
-      "expo-apple-authentication"
+      "expo-apple-authentication",
+      "expo-localization"
     ],
     "extra": {
       "eas": {

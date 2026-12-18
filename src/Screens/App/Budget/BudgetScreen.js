@@ -18,8 +18,10 @@ import * as Haptics from 'expo-haptics';
 import { s, vs, ms } from '../../../Constants/Responsive';
 import KeyboardAvoider from '../../../Components/KeyboardAvoider';
 import { useInsets } from '../../../Constants/Insets';
+import { useTx } from '../../../i18n';
 
 function BudgetScreen({ navigation }) {
+  const tx = useTx();
   const insets = useInsets();
   const { userToken } = useContext(AuthContext);
   const { currencySymbol, convertAmount } = useCurrency();
@@ -55,7 +57,7 @@ function BudgetScreen({ navigation }) {
       setBudgets(Array.isArray(data) ? data : []);
     } catch (error) {
       console.error("Bütçe çekme hatası:", error);
-      Alert.alert("Hata", "Bütçe verileri yüklenemedi.");
+      Alert.alert(tx('Hata'), tx('Bütçe verileri yüklenemedi.'));
     } finally {
       setLoading(false);
     }
@@ -83,31 +85,31 @@ function BudgetScreen({ navigation }) {
 
       if (response.ok) {
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-        Alert.alert("Başarılı", "Bütçe limitiniz kaydedildi.");
+        Alert.alert(tx('Başarılı'), tx('Bütçe limitiniz kaydedildi.'));
         closeModal();
         fetchBudgets();
       } else {
         const errorData = await response.json();
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-        Alert.alert("Hata", errorData.detail || "Kayıt yapılamadı.");
+        Alert.alert(tx('Hata'), errorData.detail || tx('Kayıt yapılamadı.'));
       }
     } catch (error) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-      Alert.alert("Hata", "Sunucuya bağlanılamadı.");
+      Alert.alert(tx('Hata'), tx('Sunucuya bağlanılamadı.'));
     }
   };
 
   // 3. BÜTÇE SİL (DELETE)
   const handleDeleteBudget = (budget) => {
     const catMeta = CATEGORIES.find(c => c.id === budget.category || c.label === budget.category);
-    const catLabel = catMeta ? catMeta.label : budget.category;
+    const catLabel = tx(catMeta ? catMeta.label : budget.category);
     Alert.alert(
-      'Bütçeyi Sil',
-      `"${catLabel}" bütçe limiti silinecek. Emin misin?`,
+      tx('Bütçeyi Sil'),
+      tx('"{p0}" bütçe limiti silinecek. Emin misin?', { p0: catLabel }),
       [
-        { text: 'İptal', style: 'cancel' },
+        { text: tx('İptal'), style: 'cancel' },
         {
-          text: 'Sil', style: 'destructive',
+          text: tx('Sil'), style: 'destructive',
           onPress: async () => {
             try {
               const res = await fetch(apiUrl(`/budgets/${budget.id}`), {
@@ -119,7 +121,7 @@ function BudgetScreen({ navigation }) {
                 setBudgets(prev => prev.filter(b => b.id !== budget.id));
               }
             } catch (e) {
-              Alert.alert('Hata', 'Silme işlemi başarısız.');
+              Alert.alert(tx('Hata'), tx('Silme işlemi başarısız.'));
             }
           },
         },
@@ -130,12 +132,12 @@ function BudgetScreen({ navigation }) {
   // 4. TÜM BÜTÇELERİ SİL
   const handleDeleteAllBudgets = () => {
     Alert.alert(
-      'Tüm Bütçeleri Sil',
-      'Tüm bütçe limitlerin kalıcı olarak silinecek. Emin misin?',
+      tx('Tüm Bütçeleri Sil'),
+      tx('Tüm bütçe limitlerin kalıcı olarak silinecek. Emin misin?'),
       [
-        { text: 'İptal', style: 'cancel' },
+        { text: tx('İptal'), style: 'cancel' },
         {
-          text: 'Tümünü Sil', style: 'destructive',
+          text: tx('Tümünü Sil'), style: 'destructive',
           onPress: async () => {
             try {
               const res = await fetch(apiUrl('/budgets/'), {
@@ -147,7 +149,7 @@ function BudgetScreen({ navigation }) {
                 setBudgets([]);
               }
             } catch (e) {
-              Alert.alert('Hata', 'Silme işlemi başarısız.');
+              Alert.alert(tx('Hata'), tx('Silme işlemi başarısız.'));
             }
           },
         },
@@ -170,7 +172,7 @@ function BudgetScreen({ navigation }) {
         <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
           <Ionicons name="chevron-back" size={24} color="#1A1D1E" />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Bütçe Planı</Text>
+        <Text style={styles.headerTitle}>{tx('Bütçe Planı')}</Text>
         <View style={{ flexDirection: 'row', gap: s(8) }}>
           {budgets.length > 0 && (
             <TouchableOpacity
@@ -199,22 +201,22 @@ function BudgetScreen({ navigation }) {
           return (
             <View style={styles.summaryCard}>
               <View style={styles.cardHeader}>
-                <Text style={styles.summaryTitle}>Aylık Kalan Bütçe</Text>
+                <Text style={styles.summaryTitle}>{tx('Aylık Kalan Bütçe')}</Text>
                 <Ionicons name="wallet-outline" size={20} color="#4A5568" />
               </View>
               <Text style={styles.summaryAmount}>
                 {currencySymbol}{formatTR(convertAmount(totalRemaining))}
               </Text>
-              <Text style={styles.summaryDesc}>Toplam {currencySymbol}{formatTR(convertAmount(totalLimit))} bütçeden</Text>
+              <Text style={styles.summaryDesc}>{tx('Toplam')}{' '}{currencySymbol}{formatTR(convertAmount(totalLimit))}{' '}{tx('bütçeden')}</Text>
               <View style={styles.progressBarBg}>
                 <View style={[styles.progressBarFill, { width: `${percentage}%`, backgroundColor: barColor }]} />
               </View>
-              <Text style={styles.progressText}>%{percentage} Harcandı</Text>
+              <Text style={styles.progressText}>%{percentage}{' '}{tx('Harcandı')}</Text>
             </View>
           );
         })()}
 
-        <Text style={styles.sectionTitle}>Kategori Limitleri</Text>
+        <Text style={styles.sectionTitle}>{tx('Kategori Limitleri')}</Text>
         
         {loading ? (
           <ActivityIndicator size="large" color={Colors.primary} style={{ marginTop: 50 }} />
@@ -242,7 +244,7 @@ function BudgetScreen({ navigation }) {
                 onPress={() => handleDeleteBudget(budget)}
               >
                 <Ionicons name="trash-outline" size={22} color="#fff" />
-                <Text style={{ color: '#fff', fontSize: ms(12), fontWeight: '700' }}>Sil</Text>
+                <Text style={{ color: '#fff', fontSize: ms(12), fontWeight: '700' }}>{tx('Sil')}</Text>
               </TouchableOpacity>
             );
 
@@ -252,7 +254,7 @@ function BudgetScreen({ navigation }) {
                   <View style={styles.cardHeader}>
                     <View style={{ flexDirection: 'row', alignItems: 'center' }}>
                       <Ionicons name={catMeta.icon} size={20} color={catMeta.color} style={{ marginRight: s(10) }} />
-                      <Text style={[styles.summaryTitle, { color: '#1A1D1E' }]}>{catMeta.label || budget.category}</Text>
+                      <Text style={[styles.summaryTitle, { color: '#1A1D1E' }]}>{tx(catMeta.label || budget.category)}</Text>
                     </View>
                     <Text style={{ fontWeight: '800' }}>
                       {currencySymbol}{formatTR(convertAmount(spent))} <Text style={{ fontSize: ms(12), color: '#A0A3BD', fontWeight: '500' }}>/ {currencySymbol}{formatTR(convertAmount(limit))}</Text>
@@ -261,7 +263,7 @@ function BudgetScreen({ navigation }) {
                   <View style={styles.progressBarBg}>
                     <View style={[styles.progressBarFill, { width: `${percentage}%`, backgroundColor: catMeta.color }]} />
                   </View>
-                  <Text style={styles.progressText}>%{percentage} Harcandı</Text>
+                  <Text style={styles.progressText}>%{percentage}{' '}{tx('Harcandı')}</Text>
                 </View>
               </Swipeable>
             );
@@ -272,8 +274,8 @@ function BudgetScreen({ navigation }) {
             <View style={styles.emptyIconBox}>
                 <Ionicons name="pie-chart-outline" size={40} color={Colors.primary} />
             </View>
-            <Text style={styles.emptyTitle}>Limit Belirlenmedi</Text>
-            <Text style={styles.emptyText}>Kategorilere özel bütçe limitleri ekleyerek harcamalarını kontrol et.</Text>
+            <Text style={styles.emptyTitle}>{tx('Limit Belirlenmedi')}</Text>
+            <Text style={styles.emptyText}>{tx('Kategorilere özel bütçe limitleri ekleyerek harcamalarını kontrol et.')}</Text>
           </View>
         )}
 
@@ -289,7 +291,7 @@ function BudgetScreen({ navigation }) {
             <Pressable onPress={() => {}} style={styles.bottomSheet}>
               <View style={styles.dragHandle} />
               <View style={styles.sheetHeader}>
-                <Text style={styles.sheetTitle}>Yeni Limit Ekle</Text>
+                <Text style={styles.sheetTitle}>{tx('Yeni Limit Ekle')}</Text>
                 <TouchableOpacity onPress={closeModal}>
                   <Ionicons name="close-circle" size={28} color="#E2E8F0" />
                 </TouchableOpacity>
@@ -302,7 +304,7 @@ function BudgetScreen({ navigation }) {
                 keyboardShouldPersistTaps="handled"
                 showsVerticalScrollIndicator={false}
               >
-                <Text style={styles.inputLabel}>KATEGORİ SEÇ</Text>
+                <Text style={styles.inputLabel}>{tx('KATEGORİ SEÇ')}</Text>
                 <View style={{ height: vs(60), marginBottom: vs(20) }}>
                   <ScrollView horizontal keyboardShouldPersistTaps="handled" showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: s(10), paddingRight: s(20) }}>
                     {CATEGORIES.map(cat => (
@@ -312,7 +314,7 @@ function BudgetScreen({ navigation }) {
                         onPress={() => setSelectedCat(cat.id)}
                       >
                         <Ionicons name={cat.icon} size={18} color={selectedCat === cat.id ? '#fff' : cat.color} style={{ marginRight: s(6) }} />
-                        <Text style={[styles.catChipText, selectedCat === cat.id && { color: '#fff' }]}>{cat.label}</Text>
+                        <Text style={[styles.catChipText, selectedCat === cat.id && { color: '#fff' }]}>{tx(cat.label)}</Text>
                       </TouchableOpacity>
                     ))}
                   </ScrollView>
@@ -320,12 +322,12 @@ function BudgetScreen({ navigation }) {
 
                 {selectedCat === 'other' && (
                   <View style={{ marginBottom: vs(20) }}>
-                    <Text style={styles.inputLabel}>ÖZEL KATEGORİ ADI</Text>
+                    <Text style={styles.inputLabel}>{tx('ÖZEL KATEGORİ ADI')}</Text>
                     <View style={[styles.inputContainer, { marginBottom: 0, paddingVertical: vs(5) }]}>
                       <Ionicons name="pricetag-outline" size={20} color="#A0A3BD" style={{ marginRight: s(10) }} />
                       <TextInput
                         style={[styles.amountInput, { fontSize: ms(16), fontWeight: '600' }]}
-                        placeholder="Kategori adı..."
+                        placeholder={tx('Kategori adı...')}
                         value={customCategory}
                         onChangeText={setCustomCategory}
                       />
@@ -333,7 +335,7 @@ function BudgetScreen({ navigation }) {
                   </View>
                 )}
 
-                <Text style={styles.inputLabel}>AYLIK LİMİT TUTARI</Text>
+                <Text style={styles.inputLabel}>{tx('AYLIK LİMİT TUTARI')}</Text>
                 <View style={styles.inputContainer}>
                   <Text style={styles.currencySymbol}>{currencySymbol}</Text>
                   <TextInput
@@ -350,7 +352,7 @@ function BudgetScreen({ navigation }) {
                   disabled={!selectedCat || !amount || (selectedCat === 'other' && !customCategory)}
                   onPress={handleSaveBudget}
                 >
-                  <Text style={styles.saveBtnText}>Limiti Kaydet</Text>
+                  <Text style={styles.saveBtnText}>{tx('Limiti Kaydet')}</Text>
                 </TouchableOpacity>
               </ScrollView>
             </Pressable>

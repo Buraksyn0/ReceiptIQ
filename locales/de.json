@@ -1,0 +1,7 @@
+{
+  "ios": {
+    "NSCameraUsageDescription": "ReceiptIQ benötigt die Kamera, um deine Belege zu scannen.",
+    "NSPhotoLibraryUsageDescription": "ReceiptIQ benötigt Zugriff auf deine Fotos, damit du Belegbilder auswählen kannst.",
+    "NSFaceIDUsageDescription": "ReceiptIQ nutzt Face ID, damit du dich schnell und sicher anmelden kannst."
+  }
+}

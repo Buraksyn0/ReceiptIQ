@@ -26,6 +26,11 @@ describe('toReceiptDateISO', () => {
     expect(toReceiptDateISO(now, now)).toBe(now.toISOString());
   });
 
+  it('regresyon: bugünün tarihli taranan fiş (00:00) UTC\'de düne düşmez', () => {
+    const todayMidnight = new Date(2026, 11, 11, 0, 0, 0);
+    expect(toReceiptDateISO(todayMidnight, now).startsWith('2026-12-11')).toBe(true);
+  });
+
   it('ISO metni de kabul eder', () => {
     const iso = toReceiptDateISO(new Date(2026, 9, 15, 0, 0, 0).toISOString(), now);
     expect(new Date(iso).getDate()).toBe(15);

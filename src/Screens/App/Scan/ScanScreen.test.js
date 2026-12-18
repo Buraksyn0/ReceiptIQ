@@ -76,6 +76,15 @@ test('kamera izni kalıcı reddedildiyse "Ayarları aç" gösterilmeli ve ayarla
   expect(openSettingsSpy).toHaveBeenCalled();
 });
 
+test('regresyon: kamera izni yokken ekrandan geri dönülebilmeli (iPhone\'da geri tuşu yok)', async () => {
+  mockPermission = { granted: false, canAskAgain: false };
+  const { getByTestId } = await renderScreen();
+
+  await fireEvent.press(getByTestId('scan-permission-back'));
+
+  expect(mockGoBack).toHaveBeenCalled();
+});
+
 test('galeri izni yoksa uyarı gösterilmeli ve yükleme yapılmamalı', async () => {
   mockPermission = { granted: false, canAskAgain: true };
   mockRequestMediaLibraryPermissionsAsync.mockResolvedValue({ granted: false });

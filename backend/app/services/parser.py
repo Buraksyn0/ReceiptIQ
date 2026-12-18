@@ -1,5 +1,5 @@
 """
-Türkçe Fiş / Fatura Parser
+Fiş / Fatura Parser (Türkçe, İngilizce, Almanca, Fransızca, Rusça)
 
 OCR'dan gelen ham metni regex ile temizleyip yapısal veriye çevirir:
 - merchant_name: ilk anlamlı satır (genelde mağaza/firma adı)
@@ -25,7 +25,7 @@ class ParsedReceipt:
     total_amount: Optional[Decimal] = None
     receipt_date: Optional[datetime] = None
     vat_amount: Optional[Decimal] = None
-    currency: str = "TRY"
+    currency: Optional[str] = None  # fişten anlaşılamazsa None
     items: list[dict] = field(default_factory=list)
     raw_text: str = ""
 
@@ -50,19 +50,22 @@ _DATE_RE = re.compile(
 )
 
 # Tutar:
-#   1.234,56  veya  1234.56  veya  156,75 TL  veya  ₺156,75
-# Önce sembol/anahtar kelime ile, sonra düz sayı arıyoruz
+#   1.234,56  veya  1234.56  veya  156,75 TL  veya  ₺156,75  veya  $1,234.56  veya  12,34 €
+_CURRENCY = r"(?:₺|TL|TRY|€|EUR|\$|USD|£|GBP|CHF|₽|RUB|РУБ\.?)"
 _AMOUNT_RE = re.compile(
-    r"(?:₺|TL|TRY)?\s*"
+    _CURRENCY + r"?\s*"
     r"(\d{1,3}(?:[.,]\d{3})*(?:[.,]\d{2})|\d+[.,]\d{2})"
-    r"\s*(?:₺|TL|TRY)?",
+    r"\s*" + _CURRENCY + r"?",
     re.IGNORECASE,
 )
 
-# Tutar SATIRI: sadece tutar içeren satır — *, +, =, -, ₺ öneki olabilir.
+# Tutar SATIRI: sadece tutar içeren satır — *, +, =, -, para birimi öneki olabilir.
 # .76.00 gibi OCR artifact'larını eler (başındaki . ile başlayan satırlar eşleşmez).
+# Binlik ayracı boşluk da olabilir: "1 234,56" (Fransızca, Rusça).
 _AMOUNT_LINE_RE = re.compile(
-    r"^[*+=\-₺\s]*(\d{1,3}(?:[.,]\d{3})*[.,]\d{2}|\d+[.,]\d{2})\s*(?:₺|TL|TRY)?$",
+    r"^[*+=:\-\s]*(?:\(?" + _CURRENCY + r"\)?\s*)?[*=:\s]*"
+    r"(\d{1,3}(?:[.,\u00a0\u202f ]\d{3})*[.,]\d{2}|\d+[.,]\d{2})"
+    r"\s*(?:" + _CURRENCY + r")?$",
     re.IGNORECASE,
 )
 
@@ -76,6 +79,40 @@ _TOTAL_KEYWORDS = (
     "TUTAR",
     "TOPLAM",
     "TOPLAN",         # OCR M→N hatası
+)
+
+
+def _words(*phrases: str) -> tuple[re.Pattern, ...]:
+    """Tam kelime eşleşmesi: "TOTAL", "SUBTOTAL" içinde yakalanmasın."""
+    return tuple(re.compile(r"(?<![\w-])" + p + r"(?![\w])") for p in phrases)
+
+
+# Ara toplam ve vergi satırları genel toplam değildir
+_NOT_SUB = r"(?<!SUB )(?<!SOUS )"
+_NOT_PARTIAL = r"(?!\s+(?:TAX|TVA|HT|SAVINGS|DISCOUNT|ITEMS))"
+
+# Yabancı fişler; Türkçe kelime bulunamazsa bu sırayla denenir (özelden genele)
+_FOREIGN_TOTALS = _words(
+    # İngilizce
+    "GRAND TOTAL", "TOTAL DUE", "AMOUNT DUE", "BALANCE DUE",
+    # Almanca
+    "ZU ZAHLEN", "GESAMTBETRAG", "GESAMTSUMME", "ENDBETRAG", "SUMME", "GESAMT",
+    # Fransızca
+    "NET [ÀA] PAYER", "TOTAL TTC", "MONTANT TTC", "TOTAL [ÀA] PAYER", "[ÀA] PAYER",
+    # Rusça
+    "ИТОГО", "ИТОГ", "К ОПЛАТЕ", "ВСЕГО",
+    # En genel olanlar
+    _NOT_SUB + "TOTAL" + _NOT_PARTIAL, "MONTANT",
+)
+
+_FOREIGN_VAT = _words("SALES TAX", "MWST\\.?", "UST\\.?", "TVA", "НДС", "TAX")
+
+# Toplamdan sonra gelen ödeme satırları (nakit, para üstü, kart)
+_FOREIGN_PAYMENT_STOP = _words(
+    "CASH", "CHANGE", "CARD", "TENDER(?:ED)?", "VISA", "MASTERCARD",
+    "BAR", "GEGEBEN", "R[ÜU]CKGELD", "KARTE", "EC-KARTE", "GIROCARD",
+    "ESP[ÈE]CES", "RENDU", "CARTE",
+    "НАЛИЧНЫМИ", "НАЛИЧНЫЕ", "СДАЧА", "КАРТОЙ",
 )
 
 # KDV
@@ -130,13 +167,19 @@ _MERCHANT_BLACKLIST = (
     "HESAP",
     "KASA",
     "SATIŞ",
+    # Almanca, İngilizce, Fransızca, Rusça
+    "RECHNUNG", "QUITTUNG", "BELEG", "KASSENBON", "VIELEN DANK", "DANKE", "WILLKOMMEN", "DATUM",
+    "RECEIPT", "INVOICE", "THANK", "WELCOME", "DATE",
+    "TICKET", "FACTURE", "REÇU", "MERCI", "BIENVENUE",
+    "КАССОВЫЙ", "ЧЕК", "СПАСИБО", "ДОБРО ПОЖАЛОВАТЬ", "ДАТА",
 )
 
 # Türk şirket suffix'leri — bu kalıplardan biri geçen satır büyük ihtimalle firma adı
 _COMPANY_SUFFIX_RE = re.compile(
     r"\b(A\.?Ş\.?|A\.?S\.?|LTD\.?|LİMİTED|TAAH\.?|TAAHHÜT|"
     r"SAN\.?|TİC\.?|PAZ\.?|İNŞ\.?|İNS\.?|NAK\.?|ORG\.?|"
-    r"GIDA|MARKET|MAĞAZA|RESTORAN|CAFE|KAFE|PETROL|OTO|TEKSTİL)\b",
+    r"GIDA|MARKET|MAĞAZA|RESTORAN|CAFE|KAFE|PETROL|OTO|TEKSTİL|"
+    r"GMBH|AG|KG|LLC|INC|SARL|SAS|SUPERMARKT|MARKT|ООО|ИП|АО)\b",
     re.IGNORECASE | re.UNICODE,
 )
 
@@ -145,7 +188,7 @@ def _to_decimal(amount_str: str) -> Optional[Decimal]:
     """'1.234,56' veya '1,234.56' formatlarını Decimal'a çevirir."""
     if not amount_str:
         return None
-    s = amount_str.strip().replace(" ", "")
+    s = re.sub(r"\s", "", amount_str.strip())
 
     # Türkçe format: binlik '.', ondalık ','
     # İngilizce format: binlik ',', ondalık '.'
@@ -167,9 +210,15 @@ def _to_decimal(amount_str: str) -> Optional[Decimal]:
 
 
 def _parse_date(text: str) -> Optional[datetime]:
-    """Metin içinden ilk geçerli TR tarihini bulur."""
+    """Metin içinden ilk geçerli tarihi bulur (gün.ay.yıl, yıl-ay-gün, ABD: ay/gün/yıl)."""
     from datetime import datetime as dt
     current_year = dt.now().year
+    iso = re.search(r"\b(20\d{2})-(\d{2})-(\d{2})\b", text)
+    if iso:
+        try:
+            return datetime(*(int(part) for part in iso.groups()))
+        except ValueError:
+            pass
     for match in _DATE_RE.finditer(text):
         day, month, year = match.groups()
         if len(year) == 2:
@@ -178,6 +227,9 @@ def _parse_date(text: str) -> Optional[datetime]:
         # OCR hatası: 7024 → 2024 gibi yanlış ilk rakam düzeltme
         if year_int > current_year + 5:
             year_int = int("2" + str(year_int)[1:])
+        # "12/14/2026": ikinci sayı ay olamayacak kadar büyükse sıra ay/gün'dür
+        if int(month) > 12 >= int(day):
+            day, month = month, day
         try:
             return datetime(year_int, int(month), int(day))
         except (ValueError, TypeError):
@@ -185,8 +237,15 @@ def _parse_date(text: str) -> Optional[datetime]:
     return None
 
 
+def _is_payment_line(line: str) -> bool:
+    upper = line.upper()
+    return any(kw in upper for kw in _PAYMENT_STOP_KEYWORDS) or any(
+        p.search(upper) for p in _FOREIGN_PAYMENT_STOP
+    )
+
+
 def _find_amount_after_keyword(
-    text: str, keywords: tuple[str, ...], take_max: bool = False
+    text: str, keywords: tuple, take_max: bool = False
 ) -> Optional[Decimal]:
     """
     Bir anahtar kelimeden sonra gelen tutarı yakalar.
@@ -195,6 +254,7 @@ def _find_amount_after_keyword(
     1. Inline: keyword ile tutar aynı satırda → "GENEL TOPLAM  90,20"
     2. Nextline: keyword sonrası satırlarda tutar → keyword satırı, altındaki satır
 
+    keywords: düz metin ya da derlenmiş kalıp (yabancı kelimeler tam kelime aranır).
     take_max=True  → penceredeki en büyük tutarı döner (TOPLAM için).
     take_max=False → penceredeki ilk tutarı döner (KDV için).
     """
@@ -202,7 +262,8 @@ def _find_amount_after_keyword(
     upper = text.upper()
 
     for kw in keywords:
-        for kw_match in re.finditer(re.escape(kw), upper):
+        pattern = kw if isinstance(kw, re.Pattern) else re.compile(re.escape(kw))
+        for kw_match in pattern.finditer(upper):
             # --- Mod 1: aynı satırda inline tutar ---
             # Keyword'ün bulunduğu satırın geri kalanına bak
             inline_rest = text[kw_match.end() : kw_match.end() + 80]
@@ -223,7 +284,7 @@ def _find_amount_after_keyword(
                 stripped_line = line.strip()
                 # Ödeme bilgisi satırına gelince pencereyi kapat — NAKİT/PARA ÜSTÜ
                 # tutarları TOPLAM'dan büyük olabildiği için take_max'i yanıltmasın.
-                if any(kw in stripped_line.upper() for kw in _PAYMENT_STOP_KEYWORDS):
+                if _is_payment_line(stripped_line):
                     break
                 m = _AMOUNT_LINE_RE.match(stripped_line)
                 if m:
@@ -240,6 +301,25 @@ def _find_amount_after_keyword(
         return None
 
     return max(candidates) if take_max else candidates[0]
+
+
+def _detect_currency(text: str) -> Optional[str]:
+    """Fişin üzerindeki para birimi; anlaşılamazsa None (kullanıcının birimi geçerli olur)."""
+    upper = text.upper()
+    for code, pattern in (
+        ("TRY", r"₺|(?<![A-ZÇĞİÖŞÜ])(?:TL|TRY)(?![A-ZÇĞİÖŞÜ])"),
+        ("EUR", r"€|\bEUR\b"),
+        ("USD", r"\$|\bUSD\b"),
+        ("GBP", r"£|\bGBP\b"),
+        ("CHF", r"\bCHF\b"),
+        ("RUB", r"₽|РУБ|\bRUB\b|ИТОГ|СДАЧА"),
+    ):
+        if re.search(pattern, upper):
+            return code
+    # Birçok Türk fişinde "TL" yazmaz; KDV ibaresi Türk fişi demektir
+    if re.search(r"(?<![A-ZÇĞİÖŞÜ])(?:TOPKDV|KDV)(?![A-ZÇĞİÖŞÜ])", upper):
+        return "TRY"
+    return None
 
 
 def _find_merchant_name(lines: list[str]) -> Optional[str]:
@@ -315,12 +395,16 @@ def parse_receipt(raw_text: str) -> ParsedReceipt:
 
     merchant = _find_merchant_name(lines)
     total = _find_amount_after_keyword(raw_text, _TOTAL_KEYWORDS, take_max=True)
+    if total is None:
+        total = _find_amount_after_keyword(raw_text, _FOREIGN_TOTALS, take_max=True)
 
     # Keyword bulunamadıysa alt yarıdaki en büyük tutarı toplam say
     if total is None:
         total = _fallback_total(lines)
 
     vat = _find_amount_after_keyword(raw_text, _VAT_KEYWORDS, take_max=False)
+    if vat is None:
+        vat = _find_amount_after_keyword(raw_text, _FOREIGN_VAT, take_max=False)
     rdate = _parse_date(raw_text)
 
     return ParsedReceipt(
@@ -328,7 +412,7 @@ def parse_receipt(raw_text: str) -> ParsedReceipt:
         total_amount=total,
         receipt_date=rdate,
         vat_amount=vat,
-        currency="TRY",
+        currency=_detect_currency(raw_text),
         items=[],  # Faz 2'de zenginleştireceğiz
         raw_text=raw_text,
     )

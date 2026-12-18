@@ -10,6 +10,8 @@ import { apiUrl } from '../../../Constants/Config';
 import { AuthContext } from '../../../Context/AuthContext';
 import { useTheme } from '../../../Context/ThemeContext';
 import { s, vs, ms } from '../../../Constants/Responsive';
+import { useTx } from '../../../i18n';
+import ReportAnswerButton from '../../../Components/ReportAnswerButton';
 
 const QUICK_QUESTIONS = [
   'Bu hızda hedefe ulaşabilir miyim?',
@@ -19,6 +21,7 @@ const QUICK_QUESTIONS = [
 ];
 
 export default function SavingsGoalChatScreen({ navigation }) {
+  const tx = useTx();
   const { userToken } = useContext(AuthContext);
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
@@ -63,10 +66,10 @@ export default function SavingsGoalChatScreen({ navigation }) {
         body: JSON.stringify({ question: text, history }),
       });
       const data = await res.json();
-      const answer = res.ok ? (data.answer || 'Yanıt alınamadı.') : 'Bir hata oluştu.';
-      setMessages(prev => [...prev, { id: (Date.now() + 1).toString(), role: 'assistant', text: answer }]);
+      const answer = res.ok ? (data.answer || tx('Yanıt alınamadı.')) : tx('Bir hata oluştu.');
+      setMessages(prev => [...prev, { id: (Date.now() + 1).toString(), role: 'assistant', text: answer, ai: res.ok, question: text }]);
     } catch (e) {
-      setMessages(prev => [...prev, { id: (Date.now() + 1).toString(), role: 'assistant', text: 'Bağlantı hatası. Tekrar dene.' }]);
+      setMessages(prev => [...prev, { id: (Date.now() + 1).toString(), role: 'assistant', text: tx('Bağlantı hatası. Tekrar dene.') }]);
     } finally {
       setLoading(false);
       setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 100);
@@ -92,8 +95,8 @@ export default function SavingsGoalChatScreen({ navigation }) {
             <Ionicons name="sparkles" size={20} color={Colors.primary} />
           </View>
           <View style={{ marginLeft: s(10) }}>
-            <Text style={styles.headerTitle}>Tasarruf Danışmanı</Text>
-            <Text style={{ fontSize: ms(11), color: colors.textSecondary }}>Hedefin hakkında her şeyi sorabilirsin</Text>
+            <Text style={styles.headerTitle}>{tx('Tasarruf Danışmanı')}</Text>
+            <Text style={{ fontSize: ms(11), color: colors.textSecondary }}>{tx('Hedefin hakkında her şeyi sorabilirsin')}</Text>
           </View>
         </View>
 
@@ -128,8 +131,9 @@ export default function SavingsGoalChatScreen({ navigation }) {
                 </View>
                 <View style={[styles.aiMessageContainer, { marginBottom: 0 }]}>
                   <Text style={styles.aiMessageText}>
-                    {msg.text ?? 'Merhaba! 👋 Tasarruf hedefin hakkında sormak istediğin bir şey var mı?'}
+                    {msg.text ?? tx('Merhaba! 👋 Tasarruf hedefin hakkında sormak istediğin bir şey var mı?')}
                   </Text>
+                  {msg.ai && <ReportAnswerButton answer={msg.text} question={msg.question} source="savings" />}
                 </View>
               </View>
             )
@@ -166,9 +170,9 @@ export default function SavingsGoalChatScreen({ navigation }) {
                     paddingHorizontal: 16, paddingVertical: 12,
                     borderWidth: 1, borderColor: colors.border,
                   }}
-                  onPress={() => sendMessage(q)}
+                  onPress={() => sendMessage(tx(q))}
                 >
-                  <Text style={{ fontSize: 14, color: colors.textMain, flex: 1, marginRight: 8 }}>{q}</Text>
+                  <Text style={{ fontSize: 14, color: colors.textMain, flex: 1, marginRight: 8 }}>{tx(q)}</Text>
                   <Ionicons name="arrow-forward" size={14} color={Colors.primary} />
                 </TouchableOpacity>
               ))}
@@ -180,7 +184,7 @@ export default function SavingsGoalChatScreen({ navigation }) {
         <View style={[styles.inputContainer, { marginBottom: keyboardVisible ? 8 : 20 }]}>
           <TextInput
             style={styles.input}
-            placeholder="Bir şey sor..."
+            placeholder={tx('Bir şey sor...')}
             placeholderTextColor={colors.placeholder || colors.textSecondary}
             value={input}
             onChangeText={setInput}

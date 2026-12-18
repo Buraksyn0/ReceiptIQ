@@ -79,7 +79,7 @@ async def sent_verification_emails(monkeypatch):
     """
     sent: list[tuple[str, str]] = []
 
-    async def fake_send(to_email: str, code: str) -> bool:
+    async def fake_send(to_email: str, code: str, lang: str | None = None) -> bool:
         sent.append((to_email, code))
         return True
 
@@ -92,7 +92,7 @@ async def sent_reset_emails(monkeypatch):
     """Şifre sıfırlama e-postası da gerçekten gönderilmesin; kodlar listeden okunur."""
     sent: list[tuple[str, str]] = []
 
-    async def fake_send(to_email: str, code: str) -> bool:
+    async def fake_send(to_email: str, code: str, lang: str | None = None) -> bool:
         sent.append((to_email, code))
         return True
 
@@ -162,3 +162,34 @@ async def test_user(client, verify_email):
     token = login_res.json()["access_token"]
 
     return {"email": email, "password": password, "token": token}
+
+
+@pytest_asyncio.fixture(autouse=True)
+async def sent_ai_reports(monkeypatch):
+    """Bildirilen cevaplar gerçekten e-postalanmasın; listeden okunur."""
+    sent: list[tuple] = []
+
+    async def fake_send(*args) -> bool:
+        sent.append(args)
+        return True
+
+    monkeypatch.setattr("app.api.endpoints.chat.send_ai_report_email", fake_send)
+    return sent
+
+
+TEST_RATES = {"TRY": 1.0, "USD": 40.0, "EUR": 50.0, "GBP": 60.0, "RUB": 0.5}
+
+
+@pytest_asyncio.fixture(autouse=True)
+async def fixed_rates(monkeypatch):
+    """Testler gerçek kur servisine gitmez; kurlar sabittir (1 EUR = 50 TL)."""
+    from app.services import money
+
+    rates = {code: TEST_RATES.get(code, 10.0) for code in money.SYMBOLS}
+
+    async def fake_rates():
+        return rates
+
+    monkeypatch.setattr(money, "get_rates", fake_rates)
+    monkeypatch.setattr("app.core.scheduler.get_rates", fake_rates)
+    return rates

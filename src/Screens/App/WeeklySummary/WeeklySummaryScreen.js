@@ -13,8 +13,10 @@ import { apiUrl } from '../../../Constants/Config';
 import { CATEGORIES } from '../../../Constants/Categories';
 import { formatTR } from '../../../Constants/Formatters';
 import { s, vs, ms } from '../../../Constants/Responsive';
+import { useTx } from '../../../i18n';
 
 function WeeklySummaryScreen({ navigation }) {
+  const tx = useTx();
   const { colors } = useTheme();
   const { t } = useLanguage();
   const { currencySymbol, convertAmount } = useCurrency();
@@ -55,7 +57,7 @@ function WeeklySummaryScreen({ navigation }) {
   };
 
   const shortMonth = (m) => {
-    const months = ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'];
+    const months = ['Oca', tx('Şub'), 'Mar', 'Nis', 'May', 'Haz', 'Tem', tx('Ağu'), 'Eyl', 'Eki', 'Kas', tx('Ara')];
     return months[m];
   };
 
@@ -68,10 +70,10 @@ function WeeklySummaryScreen({ navigation }) {
     : data.change_percent > 0 ? 'trending-up' : 'trending-down';
 
   const changeText = data?.change_percent == null
-    ? 'İlk haftan'
+    ? tx('İlk haftan')
     : data.change_percent === 0
-      ? 'Geçen haftayla aynı'
-      : `Geçen haftadan %${Math.abs(data.change_percent)} ${data.change_percent > 0 ? 'fazla' : 'az'}`;
+      ? tx('Geçen haftayla aynı')
+      : tx(data.change_percent > 0 ? 'Geçen haftadan %{p0} fazla' : 'Geçen haftadan %{p0} az', { p0: Math.abs(data.change_percent) });
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}>
@@ -92,7 +94,7 @@ function WeeklySummaryScreen({ navigation }) {
         </TouchableOpacity>
         <View>
           <Text style={{ fontSize: ms(18), fontWeight: '800', color: colors.textMain }}>
-            Haftalık Özet
+            {tx('Haftalık Özet')}
           </Text>
           {data && (
             <Text style={{ fontSize: ms(12), color: colors.textSecondary, marginTop: vs(2) }}>
@@ -110,7 +112,7 @@ function WeeklySummaryScreen({ navigation }) {
         <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: s(32) }}>
           <Ionicons name="wifi-outline" size={48} color={colors.placeholder} />
           <Text style={{ color: colors.textSecondary, marginTop: vs(12), fontSize: ms(15), textAlign: 'center' }}>
-            Özet yüklenemedi.
+            {tx('Özet yüklenemedi.')}
           </Text>
           <TouchableOpacity
             onPress={fetchSummary}
@@ -119,7 +121,7 @@ function WeeklySummaryScreen({ navigation }) {
               paddingHorizontal: s(24), paddingVertical: vs(12), borderRadius: s(12),
             }}
           >
-            <Text style={{ color: '#fff', fontWeight: '700', fontSize: ms(14) }}>Tekrar dene</Text>
+            <Text style={{ color: '#fff', fontWeight: '700', fontSize: ms(14) }}>{tx('Tekrar dene')}</Text>
           </TouchableOpacity>
         </View>
       ) : (
@@ -135,13 +137,13 @@ function WeeklySummaryScreen({ navigation }) {
             shadowOpacity: 0.3, shadowRadius: s(16), elevation: 10,
           }}>
             <Text style={{ color: 'rgba(255,255,255,0.8)', fontSize: ms(13), fontWeight: '500', marginBottom: vs(6) }}>
-              Bu Hafta Toplam Harcama
+              {tx('Bu Hafta Toplam Harcama')}
             </Text>
             <Text style={{ color: '#fff', fontSize: ms(38), fontWeight: '800', letterSpacing: 0.5 }}>
               {currencySymbol}{formatTR(convertAmount(data.this_week.total))}
             </Text>
             <Text style={{ color: 'rgba(255,255,255,0.7)', fontSize: ms(13), marginTop: vs(4) }}>
-              {data.this_week.transaction_count} işlem
+              {data.this_week.transaction_count}{' '}{tx('işlem')}
             </Text>
 
             {/* DEĞİŞİM SATIRI */}
@@ -160,7 +162,7 @@ function WeeklySummaryScreen({ navigation }) {
                 {changeText}
               </Text>
               <Text style={{ color: 'rgba(255,255,255,0.7)', fontSize: ms(12) }}>
-                Geçen: {currencySymbol}{formatTR(convertAmount(data.last_week.total))}
+                {tx('Geçen:')}{' '}{currencySymbol}{formatTR(convertAmount(data.last_week.total))}
               </Text>
             </View>
           </View>
@@ -180,7 +182,7 @@ function WeeklySummaryScreen({ navigation }) {
             </View>
             <View style={{ flex: 1 }}>
               <Text style={{ fontSize: ms(13), color: colors.textSecondary, fontWeight: '500' }}>
-                Geçen Hafta
+                {tx('Geçen Hafta')}
               </Text>
               <Text style={{ fontSize: ms(13), color: colors.textSecondary, marginTop: vs(1) }}>
                 {formatDateRange(data.last_week.start_date, data.last_week.end_date)}
@@ -191,7 +193,7 @@ function WeeklySummaryScreen({ navigation }) {
                 {currencySymbol}{formatTR(convertAmount(data.last_week.total))}
               </Text>
               <Text style={{ fontSize: ms(12), color: colors.textSecondary, marginTop: vs(2) }}>
-                {data.last_week.transaction_count} işlem
+                {data.last_week.transaction_count}{' '}{tx('işlem')}
               </Text>
             </View>
           </View>
@@ -203,7 +205,7 @@ function WeeklySummaryScreen({ navigation }) {
                 fontSize: ms(15), fontWeight: '700', color: colors.textMain,
                 marginBottom: vs(12), marginTop: vs(4),
               }}>
-                En Çok Harcanan Kategoriler
+                {tx('En Çok Harcanan Kategoriler')}
               </Text>
               {data.top_categories.map((cat, index) => {
                 const catMeta = CATEGORIES.find(c => c.id === cat.category || c.label === cat.category)
@@ -227,7 +229,7 @@ function WeeklySummaryScreen({ navigation }) {
                     </View>
                     <View style={{ flex: 1 }}>
                       <Text style={{ fontSize: ms(15), fontWeight: '600', color: colors.textMain }}>
-                        {catMeta.label}
+                        {tx(catMeta.label)}
                       </Text>
                       {/* İlerleme çubuğu */}
                       <View style={{
@@ -261,7 +263,7 @@ function WeeklySummaryScreen({ navigation }) {
                 fontSize: ms(15), fontWeight: '700', color: colors.textMain,
                 marginBottom: vs(12), marginTop: vs(8),
               }}>
-                Bu Ayki Bütçe Durumu
+                {tx('Bu Ayki Bütçe Durumu')}
               </Text>
               <View style={{
                 backgroundColor: colors.card, borderRadius: s(16), padding: s(16),
@@ -269,10 +271,10 @@ function WeeklySummaryScreen({ navigation }) {
               }}>
                 <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: vs(10) }}>
                   <Text style={{ fontSize: ms(14), color: colors.textSecondary }}>
-                    {currencySymbol}{formatTR(convertAmount(data.budget_status.total_spent))} harcandı
+                    {currencySymbol}{formatTR(convertAmount(data.budget_status.total_spent))}{' '}{tx('harcandı')}
                   </Text>
                   <Text style={{ fontSize: ms(14), fontWeight: '700', color: colors.textMain }}>
-                    {currencySymbol}{formatTR(convertAmount(data.budget_status.total_limit))} limit
+                    {currencySymbol}{formatTR(convertAmount(data.budget_status.total_limit))}{' '}{tx('limit')}
                   </Text>
                 </View>
                 <View style={{
@@ -291,7 +293,7 @@ function WeeklySummaryScreen({ navigation }) {
                   fontSize: ms(12), color: colors.textSecondary,
                   marginTop: vs(8), textAlign: 'right',
                 }}>
-                  %{data.budget_status.percentage} kullanıldı
+                  %{data.budget_status.percentage}{' '}{tx('kullanıldı')}
                 </Text>
               </View>
             </>
@@ -309,7 +311,7 @@ function WeeklySummaryScreen({ navigation }) {
           >
             <Ionicons name="list-outline" size={18} color={Colors.primary} style={{ marginRight: s(8) }} />
             <Text style={{ color: Colors.primary, fontSize: ms(15), fontWeight: '700' }}>
-              Tüm İşlemleri Gör
+              {tx('Tüm İşlemleri Gör')}
             </Text>
           </TouchableOpacity>
         </ScrollView>

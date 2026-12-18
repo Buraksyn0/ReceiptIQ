@@ -13,6 +13,8 @@ import { useTheme } from '../../../Context/ThemeContext';
 import { useLanguage } from '../../../Context/LanguageContext';
 import createStyles from './ChatStyles';
 import { s, vs, ms } from '../../../Constants/Responsive';
+import { useTx } from '../../../i18n';
+import ReportAnswerButton from '../../../Components/ReportAnswerButton';
 
 /** "||SOURCES||" delimitörüyle gelen yanıtı ana metin + kaynak listesine ayır */
 function parseAssistantMessage(raw) {
@@ -25,6 +27,7 @@ function parseAssistantMessage(raw) {
 }
 
 function ChatScreen() {
+  const tx = useTx();
   const { userToken } = useContext(AuthContext);
   const { colors } = useTheme();
   const { t } = useLanguage();
@@ -66,7 +69,7 @@ function ChatScreen() {
         if (!res.ok) return;
         const data = await res.json();
         if (!cancelled && data.message) {
-          setMessages(prev => prev.map(m => (m.id === '0' ? { ...m, text: data.message } : m)));
+          setMessages(prev => prev.map(m => (m.id === '0' ? { ...m, text: data.message, ai: true } : m)));
         }
       } catch (e) {
         // Sessizce yut — statik karşılama mesajına düşülecek
@@ -99,10 +102,10 @@ function ChatScreen() {
         body: JSON.stringify({ question: text, history }),
       });
       const data = await res.json();
-      const answer = res.ok ? (data.answer || 'Yanıt alınamadı.') : (data.detail || 'Bir hata oluştu.');
-      setMessages(prev => [...prev, { id: (Date.now() + 1).toString(), role: 'assistant', text: answer }]);
+      const answer = res.ok ? (data.answer || tx('Yanıt alınamadı.')) : (data.detail || tx('Bir hata oluştu.'));
+      setMessages(prev => [...prev, { id: (Date.now() + 1).toString(), role: 'assistant', text: answer, ai: res.ok, question: text }]);
     } catch (e) {
-      setMessages(prev => [...prev, { id: (Date.now() + 1).toString(), role: 'assistant', text: 'Bağlantı hatası. Tekrar dene.' }]);
+      setMessages(prev => [...prev, { id: (Date.now() + 1).toString(), role: 'assistant', text: tx('Bağlantı hatası. Tekrar dene.') }]);
     } finally {
       setLoading(false);
       setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 100);
@@ -170,7 +173,7 @@ function ChatScreen() {
                       <View style={styles.sourcesSection}>
                         <View style={styles.sourcesHeader}>
                           <Ionicons name="receipt-outline" size={12} color={Colors.primary} />
-                          <Text style={styles.sourcesHeaderText}>İLGİLİ FİŞLER</Text>
+                          <Text style={styles.sourcesHeaderText}>{tx('İLGİLİ FİŞLER')}</Text>
                         </View>
                         {sources.map((src, i) => (
                           <View key={i} style={styles.sourceChip}>
@@ -180,6 +183,7 @@ function ChatScreen() {
                         ))}
                       </View>
                     )}
+                    {msg.ai && <ReportAnswerButton answer={msg.text} question={msg.question} source="chat" />}
                   </>
                 )}
                 </View>

@@ -4,6 +4,8 @@ import { LanguageProvider, useLanguage } from './LanguageContext';
 import { AuthContext } from './AuthContext';
 import translations from '../Constants/Translations';
 
+import AsyncStorage from '@react-native-async-storage/async-storage';
+
 jest.mock('./AuthContext', () => ({
   AuthContext: require('react').createContext({}),
 }));
@@ -42,4 +44,22 @@ test('desteklenmeyen bir dil kodu gelirse "tr"ye düşmeli', async () => {
   });
 
   expect(result.current.t).toBe(translations.tr);
+});
+
+test('tercih yoksa telefonun dili kullanılmalı', async () => {
+  await AsyncStorage.clear();
+  require('expo-localization').getLocales.mockReturnValue([{ languageCode: 'de' }]);
+  const { result } = await renderHook(() => useLanguage(), { wrapper: makeWrapper(undefined) });
+
+  expect(result.current.language).toBe('de');
+  require('expo-localization').getLocales.mockReturnValue([{ languageCode: 'tr' }]);
+});
+
+test('desteklenmeyen telefon dilinde İngilizce açılmalı', async () => {
+  await AsyncStorage.clear();
+  require('expo-localization').getLocales.mockReturnValue([{ languageCode: 'es' }]);
+  const { result } = await renderHook(() => useLanguage(), { wrapper: makeWrapper(undefined) });
+
+  expect(result.current.language).toBe('en');
+  require('expo-localization').getLocales.mockReturnValue([{ languageCode: 'tr' }]);
 });

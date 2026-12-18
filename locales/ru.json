@@ -1,0 +1,7 @@
+{
+  "ios": {
+    "NSCameraUsageDescription": "ReceiptIQ нужна камера, чтобы сканировать чеки.",
+    "NSPhotoLibraryUsageDescription": "ReceiptIQ нужен доступ к фото, чтобы вы могли выбирать изображения чеков.",
+    "NSFaceIDUsageDescription": "ReceiptIQ использует Face ID для быстрого и безопасного входа."
+  }
+}

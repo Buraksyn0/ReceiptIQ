@@ -46,6 +46,10 @@ class User(Base):
         String(20), default="DD/MM/YYYY", server_default="DD/MM/YYYY", nullable=False
     )
 
+    # Yapay zekâ hizmetlerine (Google Vision, OpenAI) veri gönderme izni.
+    # True: verdi, False: reddetti, None: henüz sorulmadı
+    ai_consent: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+
     # Expo Push Notification token
     push_token: Mapped[str | None] = mapped_column(String(200), nullable=True)
 

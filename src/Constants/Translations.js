@@ -572,7 +572,7 @@ const ru = {
   fullName: 'Полное имя',
   cityLabel: 'Город',
   phoneLabel: 'Телефон',
-  memberSince: 'Участник с',
+  memberSince: 'Участник:',
   changePhoto: 'Изменить фото',
   profileUpdated: 'Профиль успешно обновлён.',
   save: 'Сохранить',

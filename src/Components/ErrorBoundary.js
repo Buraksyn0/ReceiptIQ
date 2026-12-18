@@ -5,6 +5,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { s, vs, ms } from '../Constants/Responsive';
+import { tx } from '../i18n';
 
 class ErrorBoundary extends React.Component {
   constructor(props) {
@@ -39,9 +40,9 @@ class ErrorBoundary extends React.Component {
           </View>
 
           {/* Başlık */}
-          <Text style={styles.title}>Bir şeyler ters gitti</Text>
+          <Text style={styles.title}>{tx('Bir şeyler ters gitti')}</Text>
           <Text style={styles.subtitle}>
-            Beklenmedik bir hata oluştu. Endişelenme, verileriniz güvende.
+            {tx('Beklenmedik bir hata oluştu. Endişelenme, verileriniz güvende.')}
           </Text>
 
           {/* Hata detayı (sadece dev modunda) */}
@@ -56,7 +57,7 @@ class ErrorBoundary extends React.Component {
           {/* Yeniden dene butonu */}
           <TouchableOpacity style={styles.btn} onPress={this.handleReset} activeOpacity={0.85}>
             <Ionicons name="refresh" size={ms(20)} color="#fff" style={{ marginRight: s(8) }} />
-            <Text style={styles.btnText}>Yeniden Dene</Text>
+            <Text style={styles.btnText}>{tx('Yeniden Dene')}</Text>
           </TouchableOpacity>
         </View>
       </SafeAreaView>

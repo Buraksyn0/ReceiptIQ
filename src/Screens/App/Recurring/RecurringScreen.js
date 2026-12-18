@@ -21,6 +21,7 @@ import { useTheme } from '../../../Context/ThemeContext';
 import { useCurrency } from '../../../Context/CurrencyContext';
 import { formatTR } from '../../../Constants/Formatters';
 import KeyboardAvoider from '../../../Components/KeyboardAvoider';
+import { useTx, dateLocale } from '../../../i18n';
 
 const FREQUENCIES = [
   { id: 'daily',   label: 'Günlük',   icon: 'today-outline' },
@@ -30,6 +31,7 @@ const FREQUENCIES = [
 ];
 
 function RecurringScreen({ navigation }) {
+  const tx = useTx();
   const bottomInset = useBottomInset();
   const { userToken } = useContext(AuthContext);
   const { colors } = useTheme();
@@ -108,10 +110,10 @@ function RecurringScreen({ navigation }) {
         fetchItems();
       } else {
         const err = await res.json();
-        Alert.alert('Hata', err.detail || 'Kayıt yapılamadı.');
+        Alert.alert(tx('Hata'), tx(err.detail) || tx('Kayıt yapılamadı.'));
       }
     } catch (e) {
-      Alert.alert('Hata', 'Sunucuya bağlanılamadı.');
+      Alert.alert(tx('Hata'), tx('Sunucuya bağlanılamadı.'));
     } finally {
       setSaving(false);
     }
@@ -141,12 +143,12 @@ function RecurringScreen({ navigation }) {
   const handleDelete = (item) => {
     const catMeta = CATEGORIES.find(c => c.id === item.category) || CATEGORIES.find(c => c.id === 'other');
     Alert.alert(
-      'Tekrarı Sil',
+      tx('Tekrarı Sil'),
       `"${item.merchant_name}" silinecek. Emin misin?`,
       [
-        { text: 'İptal', style: 'cancel' },
+        { text: tx('İptal'), style: 'cancel' },
         {
-          text: 'Sil', style: 'destructive',
+          text: tx('Sil'), style: 'destructive',
           onPress: async () => {
             try {
               const res = await fetch(apiUrl(`/recurring/${item.id}`), {
@@ -158,7 +160,7 @@ function RecurringScreen({ navigation }) {
                 setItems(prev => prev.filter(i => i.id !== item.id));
               }
             } catch (e) {
-              Alert.alert('Hata', 'Silme işlemi başarısız.');
+              Alert.alert(tx('Hata'), tx('Silme işlemi başarısız.'));
             }
           },
         },
@@ -197,10 +199,10 @@ function RecurringScreen({ navigation }) {
 
   const formatNextDate = (dateStr) => {
     const d = new Date(dateStr);
-    return d.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' });
+    return d.toLocaleDateString(dateLocale(), { day: 'numeric', month: 'long', year: 'numeric' });
   };
 
-  const freqLabel = (freq) => FREQUENCIES.find(f => f.id === freq)?.label || freq;
+  const freqLabel = (freq) => tx(FREQUENCIES.find(f => f.id === freq)?.label || freq);
 
   const renderItem = (item) => {
     const catMeta = CATEGORIES.find(c => c.id === item.category || c.label === item.category)
@@ -213,7 +215,7 @@ function RecurringScreen({ navigation }) {
         onPress={() => handleDelete(item)}
       >
         <Ionicons name="trash-outline" size={22} color="#fff" />
-        <Text style={styles.deleteActionText}>Sil</Text>
+        <Text style={styles.deleteActionText}>{tx('Sil')}</Text>
       </TouchableOpacity>
     );
 
@@ -260,7 +262,7 @@ function RecurringScreen({ navigation }) {
         <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
           <Ionicons name="chevron-back" size={24} color={colors.textMain} />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Tekrarlayan İşlemler</Text>
+        <Text style={styles.headerTitle}>{tx('Tekrarlayan İşlemler')}</Text>
         <TouchableOpacity testID="open-add-recurring-modal" style={styles.addBtn} onPress={() => setModalVisible(true)}>
           <Ionicons name="add" size={24} color="#fff" />
         </TouchableOpacity>
@@ -279,14 +281,14 @@ function RecurringScreen({ navigation }) {
                   <Ionicons name="repeat-outline" size={22} color="#EE5253" />
                 </View>
                 <View>
-                  <Text style={styles.summaryLabel}>Aylık Tahmini Gider</Text>
+                  <Text style={styles.summaryLabel}>{tx('Aylık Tahmini Gider')}</Text>
                   <Text style={styles.summaryAmount}>
                     {currencySymbol}{formatTR(convertAmount(totalMonthly))}
                   </Text>
                 </View>
                 <View style={styles.summaryCount}>
                   <Text style={styles.summaryCountNum}>{activeItems.length}</Text>
-                  <Text style={styles.summaryCountLabel}>aktif</Text>
+                  <Text style={styles.summaryCountLabel}>{tx('aktif')}</Text>
                 </View>
               </View>
             </View>
@@ -295,7 +297,7 @@ function RecurringScreen({ navigation }) {
           {/* AKTİF */}
           {activeItems.length > 0 && (
             <>
-              <Text style={styles.sectionTitle}>AKTİF</Text>
+              <Text style={styles.sectionTitle}>{tx('AKTİF')}</Text>
               {activeItems.map(renderItem)}
             </>
           )}
@@ -303,7 +305,7 @@ function RecurringScreen({ navigation }) {
           {/* PASİF */}
           {passiveItems.length > 0 && (
             <>
-              <Text style={[styles.sectionTitle, { marginTop: vs(20) }]}>PASİF</Text>
+              <Text style={[styles.sectionTitle, { marginTop: vs(20) }]}>{tx('PASİF')}</Text>
               {passiveItems.map(renderItem)}
             </>
           )}
@@ -314,12 +316,12 @@ function RecurringScreen({ navigation }) {
               <View style={styles.emptyIcon}>
                 <Ionicons name="repeat-outline" size={40} color={Colors.primary} />
               </View>
-              <Text style={styles.emptyTitle}>Tekrar Eklenmedi</Text>
+              <Text style={styles.emptyTitle}>{tx('Tekrar Eklenmedi')}</Text>
               <Text style={styles.emptyText}>
-                Netflix, kira, abonelik gibi düzenli ödemeleri buraya ekle, otomatik takip et.
+                {tx('Netflix, kira, abonelik gibi düzenli ödemeleri buraya ekle, otomatik takip et.')}
               </Text>
               <TouchableOpacity style={styles.emptyBtn} onPress={() => setModalVisible(true)}>
-                <Text style={styles.emptyBtnText}>İlk Tekrarı Ekle</Text>
+                <Text style={styles.emptyBtnText}>{tx('İlk Tekrarı Ekle')}</Text>
               </TouchableOpacity>
             </View>
           )}
@@ -334,7 +336,7 @@ function RecurringScreen({ navigation }) {
               <View style={styles.dragHandle} />
 
               <View style={styles.sheetHeader}>
-                <Text style={styles.sheetTitle}>Yeni Tekrar Ekle</Text>
+                <Text style={styles.sheetTitle}>{tx('Yeni Tekrar Ekle')}</Text>
                 <TouchableOpacity onPress={closeModal}>
                   <Ionicons name="close-circle" size={28} color="#CBD5E0" />
                 </TouchableOpacity>
@@ -344,12 +346,12 @@ function RecurringScreen({ navigation }) {
                   kalan alan 0 çıkar ve form Android'de görünmez olur */}
               <ScrollView style={{ flexShrink: 1 }} showsVerticalScrollIndicator={false} showsHorizontalScrollIndicator={false}>
                 {/* İsim */}
-                <Text style={styles.label}>İşlem Adı</Text>
+                <Text style={styles.label}>{tx('İşlem Adı')}</Text>
                 <View style={styles.inputRow}>
                   <Ionicons name="storefront-outline" size={20} color="#A0A3BD" style={{ marginRight: 10 }} />
                   <TextInput
                     style={styles.input}
-                    placeholder="Netflix, Kira, Spor Salonu..."
+                    placeholder={tx('Netflix, Kira, Spor Salonu...')}
                     placeholderTextColor="#A0A3BD"
                     value={merchantName}
                     onChangeText={setMerchantName}
@@ -357,7 +359,7 @@ function RecurringScreen({ navigation }) {
                 </View>
 
                 {/* Tutar */}
-                <Text style={styles.label}>Tutar</Text>
+                <Text style={styles.label}>{tx('Tutar')}</Text>
                 <View style={styles.inputRow}>
                   <Text style={styles.currSymbol}>{currencySymbol}</Text>
                   <TextInput
@@ -371,10 +373,10 @@ function RecurringScreen({ navigation }) {
                 </View>
 
                 {/* Tür */}
-                <Text style={styles.label}>Tür</Text>
+                <Text style={styles.label}>{tx('Tür')}</Text>
                 <View style={styles.typeRow}>
-                  {[{ id: 'expense', label: 'Gider', icon: 'arrow-up-circle-outline', color: '#EE5253' },
-                    { id: 'income', label: 'Gelir', icon: 'arrow-down-circle-outline', color: '#00C853' }]
+                  {[{ id: 'expense', label: tx('Gider'), icon: 'arrow-up-circle-outline', color: '#EE5253' },
+                    { id: 'income', label: tx('Gelir'), icon: 'arrow-down-circle-outline', color: '#00C853' }]
                     .map(t => (
                       <TouchableOpacity
                         key={t.id}
@@ -388,7 +390,7 @@ function RecurringScreen({ navigation }) {
                 </View>
 
                 {/* Sıklık */}
-                <Text style={styles.label}>Sıklık</Text>
+                <Text style={styles.label}>{tx('Sıklık')}</Text>
                 <View style={styles.freqRow}>
                   {FREQUENCIES.map(f => (
                     <TouchableOpacity
@@ -397,13 +399,13 @@ function RecurringScreen({ navigation }) {
                       onPress={() => setFrequency(f.id)}
                     >
                       <Ionicons name={f.icon} size={15} color={frequency === f.id ? '#fff' : Colors.primary} style={{ marginRight: 5 }} />
-                      <Text style={[styles.freqChipText, frequency === f.id && { color: '#fff' }]}>{f.label}</Text>
+                      <Text style={[styles.freqChipText, frequency === f.id && { color: '#fff' }]}>{tx(f.label)}</Text>
                     </TouchableOpacity>
                   ))}
                 </View>
 
                 {/* Kategori */}
-                <Text style={styles.label}>Kategori</Text>
+                <Text style={styles.label}>{tx('Kategori')}</Text>
                 <View style={{ height: vs(60), marginBottom: vs(20) }}>
                   <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: s(10), paddingRight: s(20) }}>
                     {CATEGORIES.map(cat => (
@@ -413,18 +415,18 @@ function RecurringScreen({ navigation }) {
                         onPress={() => setSelectedCat(cat.id)}
                       >
                         <Ionicons name={cat.icon} size={16} color={selectedCat === cat.id ? '#fff' : cat.color} style={{ marginRight: 6 }} />
-                        <Text style={[styles.catChipText, selectedCat === cat.id && { color: '#fff' }]}>{cat.label}</Text>
+                        <Text style={[styles.catChipText, selectedCat === cat.id && { color: '#fff' }]}>{tx(cat.label)}</Text>
                       </TouchableOpacity>
                     ))}
                   </ScrollView>
                 </View>
 
                 {/* Sonraki Tarih */}
-                <Text style={styles.label}>İlk / Sonraki Tarih</Text>
+                <Text style={styles.label}>{tx('İlk / Sonraki Tarih')}</Text>
                 <TouchableOpacity style={styles.dateBtn} onPress={openNextDatePicker}>
                   <Ionicons name="calendar-outline" size={20} color={Colors.primary} style={{ marginRight: 10 }} />
                   <Text style={styles.dateBtnText}>
-                    {nextDate.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' })}
+                    {nextDate.toLocaleDateString(dateLocale(), { day: 'numeric', month: 'long', year: 'numeric' })}
                   </Text>
                   <Ionicons name="chevron-forward-outline" size={18} color="#A0A3BD" />
                 </TouchableOpacity>
@@ -440,14 +442,14 @@ function RecurringScreen({ navigation }) {
                       style={{ backgroundColor: colors.card, borderRadius: s(20), padding: s(20), width: '90%', alignItems: 'center' }}
                     >
                       <Text style={{ fontSize: ms(16), fontWeight: '700', color: colors.textMain, marginBottom: vs(12) }}>
-                        Tarih Seç
+                        {tx('Tarih Seç')}
                       </Text>
                       <DateTimePicker
                         value={nextDate}
                         mode="date"
                         display="spinner"
                         onChange={(_, date) => { if (date) setNextDate(date); }}
-                        locale="tr-TR"
+                        locale={dateLocale()}
                         textColor={colors.textMain}
                         style={{ width: '100%' }}
                       />
@@ -455,7 +457,7 @@ function RecurringScreen({ navigation }) {
                         style={{ backgroundColor: Colors.primary, borderRadius: s(12), paddingHorizontal: s(32), paddingVertical: vs(12), marginTop: vs(8) }}
                         onPress={() => setShowDatePicker(false)}
                       >
-                        <Text style={{ color: '#fff', fontWeight: '700', fontSize: ms(15) }}>Tamam</Text>
+                        <Text style={{ color: '#fff', fontWeight: '700', fontSize: ms(15) }}>{tx('Tamam')}</Text>
                       </TouchableOpacity>
                     </Pressable>
                   </Pressable>
@@ -468,7 +470,7 @@ function RecurringScreen({ navigation }) {
                 >
                   {saving
                     ? <ActivityIndicator color="#fff" />
-                    : <Text style={styles.saveBtnText}>Kaydet</Text>
+                    : <Text style={styles.saveBtnText}>{tx('Kaydet')}</Text>
                   }
                 </TouchableOpacity>
 

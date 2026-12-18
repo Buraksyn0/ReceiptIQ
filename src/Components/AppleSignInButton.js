@@ -3,9 +3,12 @@ import { Platform, StyleSheet, View } from 'react-native';
 import * as AppleAuthentication from 'expo-apple-authentication';
 import { AuthContext } from '../Context/AuthContext';
 import { apiUrl } from '../Constants/Config';
+import { useTx } from '../i18n';
+import { getCurrentLanguage } from '../i18n/current';
 
 // Apple, kendi resmi butonunu (yazı, logo, köşe yuvarlaklığı) kullanmamızı şart koşuyor.
 function AppleSignInButton() {
+  const tx = useTx();
   const { login } = useContext(AuthContext);
   const [isAvailable, setIsAvailable] = useState(false);
 
@@ -41,6 +44,7 @@ function AppleSignInButton() {
           full_name: fullName || null,
           // Hesap silinirken Apple erişimini iptal edebilmek için (App Store kuralı)
           authorization_code: credential.authorizationCode || null,
+          language_preference: getCurrentLanguage(), // yeni hesap bu dilde açılsın
         }),
       });
       const data = await response.json();
@@ -48,12 +52,12 @@ function AppleSignInButton() {
       if (response.ok) {
         login(data.access_token);
       } else {
-        alert('Apple ile giriş başarısız: ' + (data.detail || 'Bilinmeyen hata'));
+        alert(tx('Apple ile giriş başarısız: ') + (data.detail || 'Bilinmeyen hata'));
       }
     } catch (e) {
       // Kullanıcı Apple penceresini kapattıysa hata değil, sessizce çık
       if (e?.code === 'ERR_REQUEST_CANCELED') return;
-      alert('Apple ile giriş sırasında bir hata oluştu.');
+      alert(tx('Apple ile giriş sırasında bir hata oluştu.'));
     }
   };
 

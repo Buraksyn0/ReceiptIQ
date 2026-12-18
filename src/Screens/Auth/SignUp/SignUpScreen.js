@@ -6,10 +6,16 @@ import Colors from '../../../Constants/Colors';
 import { apiUrl } from '../../../Constants/Config';
 import CustomInput from '../../../Components/CustomInput';
 import PrimaryButton from '../../../Components/PrimaryButton';
+import { useLanguage } from '../../../Context/LanguageContext';
+import authText from '../../../Constants/AuthTranslations';
 import AppleSignInButton from '../../../Components/AppleSignInButton';
 import styles from './SignUpStyles';
+import { tx } from '../../../i18n';
+import LanguagePicker from '../../../Components/LanguagePicker';
 
 function SignUpScreen({ navigation }) {
+  const { language } = useLanguage();
+  const a = authText(language);
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -25,22 +31,22 @@ function SignUpScreen({ navigation }) {
   const handleSignUp = async () => {
     // 1. Temel Validasyonlar (Kapı Koruması)
     if (!fullName || !email || !password || !confirmPassword) {
-      alert("Lütfen tüm alanları doldur!");
+      alert(a.fillAllSignUp);
       return;
     }
 
     if (password !== confirmPassword) {
-      alert("Şifreler eşleşmiyor! Şifreni doğru yazdığından emin ol.");
+      alert(a.signUpMismatch);
       return;
     }
 
     if (password.length < 6) {
-      alert("Şifren en az 6 karakter olmalı!");
+      alert(a.signUpShort);
       return;
     }
 
     if (!termsAccepted) {
-      alert("Devam etmek için Kullanım Koşulları ve Gizlilik Politikası'nı kabul etmen gerekiyor.");
+      alert(a.mustAccept);
       return;
     }
 
@@ -61,6 +67,7 @@ function SignUpScreen({ navigation }) {
           email: email.trim().toLowerCase(),
           password: password,
           full_name: fullName.trim(), // Backend'de isim alanı 'full_name' ise bunu yollarız.
+          language_preference: language, // hesap bu dilde açılsın
         }),
       });
 
@@ -71,11 +78,11 @@ function SignUpScreen({ navigation }) {
         navigation.navigate('VerifyEmail', { email: email.trim().toLowerCase() });
       } else {
         // Backend'den gelen spesifik hatayı ekrana bas (Örn: "Bu email zaten kayıtlı")
-        alert("Kayıt başarısız: " + (data.detail || JSON.stringify(data)));
+        alert(a.signUpFailed(tx(data.detail) || JSON.stringify(data)));
       }
 
     } catch (error) {
-      alert("Sunucuya bağlanılamadı. Backend'in açık olduğundan emin ol!");
+      alert(a.signUpServerError);
     } finally {
       submittingRef.current = false;
       setLoading(false);
@@ -85,6 +92,7 @@ function SignUpScreen({ navigation }) {
   return (
     <View style={{ flex: 1, backgroundColor: Colors.background }}>
       <SafeAreaView style={styles.screen}>
+        <LanguagePicker style={{ alignSelf: 'flex-end', marginRight: 16, marginTop: 8 }} />
         {/* ❌ <StatusBar /> bileşeni buradan kaldırıldı. App.js yönetiyor. */}
         
         <KeyboardAvoidingView 
@@ -100,25 +108,25 @@ function SignUpScreen({ navigation }) {
               <View style={styles.logoIcon}>
                 <Ionicons name="person-add-outline" size={32} color={Colors.primary} />
               </View>
-              <Text style={styles.title}>Create Account</Text>
-              <Text style={styles.subText}>Sign up to start tracking your expenses.</Text>
+              <Text style={styles.title}>{a.createAccount}</Text>
+              <Text style={styles.subText}>{a.signUpSubtitle}</Text>
             </View>
 
             {/* Form */}
             <View style={styles.formContainer}>
               <CustomInput 
-                icon="person-outline" placeholder="Full Name" autoCapitalize="words"
+                icon="person-outline" placeholder={a.fullName} autoCapitalize="words"
                 value={fullName} onChangeText={setFullName}
               />
-              <CustomInput icon="mail-outline" placeholder="Email" keyboardType="email-address" autoCapitalize="none" value={email} onChangeText={setEmail} />
+              <CustomInput icon="mail-outline" placeholder={a.email} keyboardType="email-address" autoCapitalize="none" value={email} onChangeText={setEmail} />
               <CustomInput
-                icon="lock-closed-outline" placeholder="Password" isPassword={true}
+                icon="lock-closed-outline" placeholder={a.password} isPassword={true}
                 secureTextEntry={!isPasswordVisible} onTogglePassword={() => setPasswordVisible(!isPasswordVisible)}
                 value={password} onChangeText={setPassword}
                 textContentType="newPassword"
               />
               <CustomInput
-                icon="shield-checkmark-outline" placeholder="Confirm Password" isPassword={true}
+                icon="shield-checkmark-outline" placeholder={a.confirmPassword} isPassword={true}
                 secureTextEntry={!isConfirmVisible} onTogglePassword={() => setConfirmVisible(!isConfirmVisible)}
                 value={confirmPassword} onChangeText={setConfirmPassword}
                 textContentType="newPassword"
@@ -139,41 +147,41 @@ function SignUpScreen({ navigation }) {
                   )}
                 </View>
                 <Text style={signUpLocalStyles.termsText}>
-                  {'I have read and accept the '}
+                  {a.termsPrefix}
                   <Text
                     style={signUpLocalStyles.termsLink}
                     onPress={() => navigation.navigate('Policy', { type: 'terms' })}
                   >
-                    Terms of Service
+                    {a.termsOfService}
                   </Text>
-                  {' and '}
+                  {a.termsAnd}
                   <Text
                     style={signUpLocalStyles.termsLink}
                     onPress={() => navigation.navigate('Policy', { type: 'privacy' })}
                   >
-                    Privacy Policy
+                    {a.privacyPolicy}
                   </Text>
-                  .
+                  {a.termsSuffix}
                 </Text>
               </TouchableOpacity>
 
               <PrimaryButton onPress={handleSignUp} disabled={!termsAccepted || loading}>
-                {loading ? 'Signing Up...' : 'Sign Up'}
+                {loading ? a.signingUp : a.signUp}
               </PrimaryButton>
             </View>
 
             {/* Footer */}
             <View style={styles.footerContainer}>
                <View style={styles.dividerContainer}>
-                  <View style={styles.divider} /><Text style={styles.dividerText}>OR</Text><View style={styles.divider} />
+                  <View style={styles.divider} /><Text style={styles.dividerText}>{a.or}</Text><View style={styles.divider} />
                </View>
                <View style={styles.socialButtonsContainer}>
                   <AppleSignInButton />
                </View>
                <View style={styles.loginContainer}>
-                  <Text style={styles.subText}>Already have an account? </Text>
+                  <Text style={styles.subText}>{a.alreadyAccount}</Text>
                   <TouchableOpacity onPress={() => navigation.navigate('SignIn')}>
-                    <Text style={styles.loginText}>Log In</Text>
+                    <Text style={styles.loginText}>{a.logIn}</Text>
                   </TouchableOpacity>
                </View>
             </View>

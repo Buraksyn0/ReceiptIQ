@@ -13,6 +13,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.receipt import Receipt
+from app.services.money import Money
 
 
 async def receipts_since_goal(db: AsyncSession, user_id: uuid.UUID, goal) -> list[Receipt]:
@@ -25,7 +26,8 @@ async def receipts_since_goal(db: AsyncSession, user_id: uuid.UUID, goal) -> lis
     return list(result.scalars().all())
 
 
-def net_saved(receipts: list[Receipt]) -> float:
-    income = sum(float(r.total_amount or 0) for r in receipts if r.receipt_type == "income")
-    expense = sum(float(r.total_amount or 0) for r in receipts if r.receipt_type == "expense")
-    return max(income - expense, 0)
+def net_saved(receipts: list[Receipt], money: Money) -> float:
+    """Sonuç `money` biriminde."""
+    income = sum(money.of(r) for r in receipts if r.receipt_type == "income")
+    expense = sum(money.of(r) for r in receipts if r.receipt_type == "expense")
+    return max(round(income - expense, 2), 0)

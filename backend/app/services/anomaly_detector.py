@@ -126,7 +126,7 @@ async def check_receipt_anomaly(
 
     # Aynı kategorideki geçmiş fişlerin tutarlarını al (yeni fiş hariç)
     result = await db.execute(
-        select(Receipt.total_amount).where(
+        select(Receipt.total_amount * Receipt.fx_rate).where(
             Receipt.user_id == user_id,
             Receipt.category == category,
             Receipt.id != receipt_id,

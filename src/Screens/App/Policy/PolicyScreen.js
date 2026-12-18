@@ -9,7 +9,7 @@ import { s, vs, ms } from '../../../Constants/Responsive';
 const PRIVACY_CONTENT = {
   tr: {
     title: 'Gizlilik Politikası',
-    lastUpdated: 'Son güncelleme: Eylül 2026',
+    lastUpdated: 'Son güncelleme: Aralık 2026',
     sections: [
       {
         heading: '1. Veri Sorumlusu Kimliği',
@@ -17,11 +17,11 @@ const PRIVACY_CONTENT = {
       },
       {
         heading: '2. Toplanan Veriler',
-        body: 'ReceiptIQ; ad, e-posta adresi, şehir bilgisi, profil fotoğrafı ve fiş/harcama verilerinizi (fiş fotoğrafları ile bu fotoğraflardan çıkarılan tutar, tarih ve mağaza bilgileri dahil) toplar. Bu veriler yalnızca uygulamanın işlevselliğini sağlamak için kullanılır.',
+        body: 'ReceiptIQ; ad, e-posta adresi, şehir bilgisi, isteğe bağlı olarak telefon numarası ve profil fotoğrafı ile fiş/harcama verilerinizi (fiş fotoğrafları ve bunlardan çıkarılan tutar, tarih ve mağaza bilgileri dahil) toplar. Ayrıca uygulamaya kendiniz girdiğiniz bütçe, tasarruf hedefi, tekrarlayan işlem ve etiket bilgilerini, bildirim göndermek için bir cihaz bildirim kimliğini (token), yapay zekâ izin tercihinizi ve asistana yazdığınız mesajları işler. Asistan mesajları sunucularımızda saklanmaz; yalnızca "Bildir" dediğiniz cevap ve ona ait soru saklanır.',
       },
       {
         heading: '3. Verilerin Kullanımı ve Aktarımı',
-        body: 'Toplanan veriler; harcama analizleri sunmak, bütçe takibi yapmak ve kullanıcı deneyimini kişiselleştirmek amacıyla kullanılır. Uygulamanın çalışabilmesi için bazı veriler, hizmet aldığımız şu üçüncü taraf servis sağlayıcılarla paylaşılır: fiş fotoğraflarınız metne dönüştürülmesi için Google Cloud Vision ile, finansal asistan (sohbet) özelliğini kullandığınızda ilgili harcama verileriniz yapay zekâ destekli yanıt üretmek amacıyla OpenAI ile, akıllı arama/öneri özellikleri için harcama verileriniz Qdrant Cloud\'da, e-posta bildirimleriniz (örneğin şifre sıfırlama kodları) Resend üzerinden paylaşılır/işlenir. Verileriniz bu hizmet sağlayıcılar dışında hiçbir üçüncü tarafla pazarlama amacıyla paylaşılmaz ve asla satılmaz.',
+        body: 'Veriler; harcama analizi, bütçe takibi ve size özel bir deneyim sunmak için kullanılır.\n\nYapay zekâ hizmetleri yalnızca uygulama içinde izin verirseniz kullanılır:\n• Fiş fotoğraflarınız, metne çevrilmesi için Google Cloud Vision\'a gönderilir.\n• Bir fiş kaydettiğinizde fiş metni (yoksa mağaza adı ve kategori), arama yapılabilmesi için OpenAI\'ye gönderilir; arama kopyası Qdrant Cloud\'da saklanır.\n• Asistanı kullandığınızda sorunuz, sohbetin son mesajları ve harcama özetiniz yanıt üretmek için OpenAI\'ye gönderilir.\nİzni Ayarlar → Yapay zekâ özellikleri bölümünden kapatabilirsiniz; o andan sonra bu hizmetlere veri gönderilmez ve arama kopyalarınız silinir. İzin vermeden de harcamalarınızı elle ekleyebilirsiniz.\n\nDiğer hizmet sağlayıcılar: veriler Railway\'in sunucularında barındırılır; e-postalar Resend üzerinden, anlık bildirimler Expo ile Apple/Google bildirim hizmetleri üzerinden iletilir. Bu sunucular yurt dışında (ABD dahil) bulunabilir. Apple ile giriş yaparsanız Apple\'dan yalnızca kimlik doğrulama bilgileri alınır. Verileriniz pazarlama amacıyla paylaşılmaz ve asla satılmaz.',
       },
       {
         heading: '4. Kişisel Veri Toplamanın Yöntemi ve Hukuki Sebebi',
@@ -33,7 +33,7 @@ const PRIVACY_CONTENT = {
       },
       {
         heading: '6. Veri Saklama',
-        body: 'Hesabınızı sildiğinizde tüm kişisel verileriniz ve fişleriniz kalıcı olarak silinir. Bu işlem geri alınamaz.',
+        body: 'Verileriniz hesabınız açık olduğu sürece saklanır. Ayarlar\'dan hesabınızı sildiğinizde hesap bilgileriniz, fişleriniz ve görselleri, bütçe ve hedefleriniz, bildirdiğiniz cevaplar ve arama kopyaları kalıcı olarak silinir; bu işlem geri alınamaz. Fişlerinizi tek tek de silebilirsiniz. Uygulamaya erişemiyorsanız silme talebinizi kayıtlı e-posta adresinizden destek@receiptiqapp.com adresine yazabilirsiniz.',
       },
       {
         heading: '7. KVKK Kapsamındaki Haklarınız',
@@ -47,7 +47,7 @@ const PRIVACY_CONTENT = {
   },
   en: {
     title: 'Privacy Policy',
-    lastUpdated: 'Last updated: May 2026',
+    lastUpdated: 'Last updated: December 2026',
     sections: [
       {
         heading: '1. Data We Collect',
@@ -55,11 +55,11 @@ const PRIVACY_CONTENT = {
       },
       {
         heading: '2. How We Use Your Data',
-        body: 'Collected data is used to provide spending analytics, budget tracking, and personalized experiences. To operate the app, some data is shared with the following third-party service providers: your receipt photos are shared with Google Cloud Vision for text extraction (OCR); when you use the financial assistant (chat) feature, relevant spending data is shared with OpenAI to generate AI-powered responses; your spending data is stored in Qdrant Cloud (vector database) for smart search features; your email notifications (e.g. password reset codes) are sent via Resend. Your data is never shared with any other third party for marketing purposes and is never sold.',
+        body: 'ReceiptIQ collects your name, email address, city, optionally your phone number and profile photo, and your receipt and spending data (including receipt photos and the amount, date and merchant read from them). It also processes the budgets, savings goals, recurring entries and tags you enter, a device notification token, your AI permission choice and the messages you send to the assistant. Assistant messages are not stored on our servers; only an answer you choose to "Report", with its question, is stored.',
       },
       {
         heading: '3. Data Security',
-        body: 'Your data is transmitted over encrypted connections (HTTPS) and stored on secure servers. Passwords are never stored in plain text.',
+        body: 'Data is used to provide spending analysis, budget tracking and a personalised experience.\n\nAI services are used only if you allow it in the app:\n• Your receipt photos are sent to Google Cloud Vision to be converted into text.\n• When you save a receipt, its text (or the merchant name and category) is sent to OpenAI so it can be searched; the search copy is stored in Qdrant Cloud.\n• When you use the assistant, your question, the latest chat messages and your spending summary are sent to OpenAI to generate answers.\nYou can turn this off under Settings → AI features; after that nothing is sent to these services and your search copies are deleted. You can still add expenses manually without allowing it.\n\nOther service providers: data is hosted on Railway servers; emails are sent through Resend, and push notifications through Expo and the Apple/Google notification services. These servers may be located abroad (including the USA). If you sign in with Apple, we only receive what is needed to verify your identity. Your data is not shared for marketing and is never sold.',
       },
       {
         heading: '4. Data Retention',
@@ -71,13 +71,13 @@ const PRIVACY_CONTENT = {
       },
       {
         heading: '6. Contact',
-        body: 'For questions about our privacy policy: destek@receiptiqapp.com',
+        body: 'Your data is kept as long as your account is open. When you delete your account in Settings, your account details, receipts and images, budgets and goals, reported answers and search copies are permanently deleted; this cannot be undone. You can also delete receipts one by one. If you cannot access the app, send a deletion request from your registered email address to destek@receiptiqapp.com.',
       },
     ],
   },
   de: {
     title: 'Datenschutzrichtlinie',
-    lastUpdated: 'Zuletzt aktualisiert: Mai 2026',
+    lastUpdated: 'Zuletzt aktualisiert: Dezember 2026',
     sections: [
       {
         heading: '1. Erhobene Daten',
@@ -85,11 +85,11 @@ const PRIVACY_CONTENT = {
       },
       {
         heading: '2. Datenverwendung',
-        body: 'Die erhobenen Daten werden zur Ausgabenanalyse, Budgetverfolgung und Personalisierung verwendet. Für den Betrieb der App werden einige Daten mit folgenden Drittanbietern geteilt: Ihre Belegfotos werden zur Texterkennung (OCR) an Google Cloud Vision weitergegeben; bei Nutzung des Finanzassistenten (Chat) werden relevante Ausgabendaten zur Erstellung KI-gestützter Antworten an OpenAI weitergegeben; Ihre Ausgabendaten werden für intelligente Suchfunktionen in Qdrant Cloud (Vektordatenbank) gespeichert; Ihre E-Mail-Benachrichtigungen (z. B. Codes zum Zurücksetzen des Passworts) werden über Resend versendet. Ihre Daten werden niemals zu Marketingzwecken an Dritte weitergegeben oder verkauft.',
+        body: 'ReceiptIQ erhebt Name, E-Mail-Adresse, Stadt, optional Telefonnummer und Profilfoto sowie deine Beleg- und Ausgabendaten (einschließlich Belegfotos und daraus gelesener Beträge, Daten und Händler). Außerdem werden die von dir erfassten Budgets, Sparziele, wiederkehrenden Buchungen und Tags, ein Benachrichtigungs-Token des Geräts, deine KI-Einwilligung und deine Nachrichten an den Assistenten verarbeitet. Nachrichten an den Assistenten werden nicht auf unseren Servern gespeichert; nur eine Antwort, die du „meldest“, wird samt Frage gespeichert.',
       },
       {
         heading: '3. Datensicherheit',
-        body: 'Ihre Daten werden über verschlüsselte Verbindungen (HTTPS) übertragen und auf sicheren Servern gespeichert. Passwörter werden niemals im Klartext gespeichert.',
+        body: 'Die Daten dienen der Ausgabenanalyse, der Budgetverfolgung und einer persönlichen Nutzung.\n\nKI-Dienste werden nur genutzt, wenn du es in der App erlaubst:\n• Deine Belegfotos werden zur Texterkennung an Google Cloud Vision gesendet.\n• Beim Speichern eines Belegs wird sein Text (oder Händlername und Kategorie) für die Suche an OpenAI gesendet; die Suchkopie liegt in Qdrant Cloud.\n• Nutzt du den Assistenten, werden deine Frage, die letzten Chatnachrichten und deine Ausgabenübersicht für Antworten an OpenAI gesendet.\nDu kannst dies unter Einstellungen → KI-Funktionen ausschalten; danach wird nichts mehr an diese Dienste gesendet und die Suchkopien werden gelöscht. Ausgaben kannst du auch ohne Einwilligung manuell erfassen.\n\nWeitere Dienstleister: Die Daten werden auf Servern von Railway gehostet; E-Mails werden über Resend, Push-Nachrichten über Expo und die Benachrichtigungsdienste von Apple/Google versendet. Diese Server können im Ausland (auch in den USA) stehen. Bei der Anmeldung mit Apple erhalten wir nur die zur Identitätsprüfung nötigen Angaben. Deine Daten werden nicht zu Marketingzwecken weitergegeben und niemals verkauft.',
       },
       {
         heading: '4. Datenspeicherung',
@@ -101,13 +101,13 @@ const PRIVACY_CONTENT = {
       },
       {
         heading: '6. Kontakt',
-        body: 'Bei Fragen zu unserer Datenschutzrichtlinie: destek@receiptiqapp.com',
+        body: 'Deine Daten werden gespeichert, solange dein Konto besteht. Löschst du dein Konto in den Einstellungen, werden Kontodaten, Belege und Bilder, Budgets und Ziele, gemeldete Antworten und Suchkopien dauerhaft gelöscht; das kann nicht rückgängig gemacht werden. Belege kannst du auch einzeln löschen. Hast du keinen Zugriff auf die App, sende die Löschanfrage von deiner registrierten E-Mail-Adresse an destek@receiptiqapp.com.',
       },
     ],
   },
   fr: {
     title: 'Politique de confidentialité',
-    lastUpdated: 'Dernière mise à jour : mai 2026',
+    lastUpdated: 'Dernière mise à jour : décembre 2026',
     sections: [
       {
         heading: '1. Données collectées',
@@ -115,11 +115,11 @@ const PRIVACY_CONTENT = {
       },
       {
         heading: '2. Utilisation des données',
-        body: 'Les données collectées sont utilisées pour fournir des analyses de dépenses, un suivi budgétaire et des expériences personnalisées. Pour faire fonctionner l\'application, certaines données sont partagées avec les prestataires tiers suivants : vos photos de reçus sont partagées avec Google Cloud Vision pour l\'extraction de texte (OCR) ; lorsque vous utilisez l\'assistant financier (chat), les données de dépenses concernées sont partagées avec OpenAI pour générer des réponses basées sur l\'IA ; vos données de dépenses sont stockées dans Qdrant Cloud (base de données vectorielle) pour les fonctions de recherche intelligente ; vos notifications par e-mail (par exemple, les codes de réinitialisation de mot de passe) sont envoyées via Resend. Vos données ne sont jamais partagées avec un autre tiers à des fins marketing ni vendues.',
+        body: 'ReceiptIQ collecte ton nom, ton adresse e-mail, ta ville, éventuellement ton numéro de téléphone et ta photo de profil, ainsi que tes tickets et dépenses (y compris les photos des tickets et les montants, dates et commerçants qui en sont lus). L’application traite aussi les budgets, objectifs d’épargne, opérations récurrentes et étiquettes que tu saisis, un jeton de notification de l’appareil, ton choix concernant l’IA et les messages envoyés à l’assistant. Ces messages ne sont pas conservés sur nos serveurs ; seule une réponse que tu « signales » est conservée avec sa question.',
       },
       {
         heading: '3. Sécurité des données',
-        body: 'Vos données sont transmises via des connexions chiffrées (HTTPS) et stockées sur des serveurs sécurisés. Les mots de passe ne sont jamais stockés en texte clair.',
+        body: 'Les données servent à analyser les dépenses, suivre le budget et personnaliser l’application.\n\nLes services d’IA ne sont utilisés que si tu l’autorises dans l’application :\n• Les photos de tes tickets sont envoyées à Google Cloud Vision pour être converties en texte.\n• Quand tu enregistres un ticket, son texte (ou le nom du commerçant et la catégorie) est envoyé à OpenAI pour la recherche ; la copie de recherche est conservée dans Qdrant Cloud.\n• Quand tu utilises l’assistant, ta question, les derniers messages et le résumé de tes dépenses sont envoyés à OpenAI pour répondre.\nTu peux désactiver ceci dans Réglages → Fonctions d’IA ; plus rien n’est alors envoyé à ces services et les copies de recherche sont supprimées. Sans autorisation, tu peux toujours saisir tes dépenses à la main.\n\nAutres prestataires : les données sont hébergées sur les serveurs de Railway ; les e-mails passent par Resend et les notifications par Expo et les services de notification d’Apple/Google. Ces serveurs peuvent se trouver à l’étranger (y compris aux États-Unis). Avec la connexion Apple, nous ne recevons que ce qui sert à vérifier ton identité. Tes données ne sont pas partagées à des fins marketing et ne sont jamais vendues.',
       },
       {
         heading: '4. Conservation des données',
@@ -131,13 +131,13 @@ const PRIVACY_CONTENT = {
       },
       {
         heading: '6. Contact',
-        body: 'Pour toute question sur notre politique de confidentialité : destek@receiptiqapp.com',
+        body: 'Tes données sont conservées tant que ton compte est ouvert. Quand tu supprimes ton compte dans les Réglages, les informations du compte, les tickets et images, les budgets et objectifs, les réponses signalées et les copies de recherche sont supprimés définitivement ; c’est irréversible. Tu peux aussi supprimer les tickets un par un. Si tu n’as plus accès à l’application, envoie ta demande de suppression depuis ton adresse enregistrée à destek@receiptiqapp.com.',
       },
     ],
   },
   ru: {
     title: 'Политика конфиденциальности',
-    lastUpdated: 'Последнее обновление: май 2026',
+    lastUpdated: 'Последнее обновление: декабрь 2026',
     sections: [
       {
         heading: '1. Собираемые данные',
@@ -145,11 +145,11 @@ const PRIVACY_CONTENT = {
       },
       {
         heading: '2. Использование данных',
-        body: 'Собранные данные используются для анализа расходов, отслеживания бюджета и персонализации. Для работы приложения некоторые данные передаются следующим сторонним поставщикам услуг: фотографии чеков передаются в Google Cloud Vision для распознавания текста (OCR); при использовании финансового ассистента (чата) соответствующие данные о расходах передаются в OpenAI для генерации ответов на основе ИИ; данные о расходах хранятся в Qdrant Cloud (векторная база данных) для функций умного поиска; уведомления по электронной почте (например, коды сброса пароля) отправляются через Resend. Ваши данные никогда не передаются третьим лицам в маркетинговых целях и не продаются.',
+        body: 'ReceiptIQ собирает имя, адрес электронной почты, город, по желанию номер телефона и фото профиля, а также данные о чеках и расходах (включая фотографии чеков и считанные с них сумму, дату и магазин). Обрабатываются также введённые вами бюджеты, цели накоплений, регулярные операции и метки, токен уведомлений устройства, ваш выбор относительно ИИ и сообщения ассистенту. Сообщения ассистенту не хранятся на наших серверах; сохраняется только ответ, на который вы пожаловались, вместе с вопросом.',
       },
       {
         heading: '3. Безопасность данных',
-        body: 'Ваши данные передаются по зашифрованным соединениям (HTTPS) и хранятся на защищённых серверах. Пароли никогда не хранятся в открытом виде.',
+        body: 'Данные используются для анализа расходов, контроля бюджета и персонализации.\n\nСервисы ИИ используются только с вашего разрешения в приложении:\n• Фотографии чеков отправляются в Google Cloud Vision для распознавания текста.\n• При сохранении чека его текст (или название магазина и категория) отправляется в OpenAI для поиска; поисковая копия хранится в Qdrant Cloud.\n• При использовании ассистента вопрос, последние сообщения и сводка расходов отправляются в OpenAI для ответа.\nОтключить это можно в разделе Настройки → Функции ИИ; после этого данные в эти сервисы не отправляются, а поисковые копии удаляются. Без разрешения расходы можно добавлять вручную.\n\nДругие поставщики услуг: данные размещаются на серверах Railway; письма отправляются через Resend, push-уведомления — через Expo и сервисы уведомлений Apple/Google. Эти серверы могут находиться за границей (включая США). При входе через Apple мы получаем только данные для подтверждения личности. Данные не передаются для маркетинга и никогда не продаются.',
       },
       {
         heading: '4. Хранение данных',
@@ -161,7 +161,7 @@ const PRIVACY_CONTENT = {
       },
       {
         heading: '6. Контакты',
-        body: 'По вопросам политики конфиденциальности: destek@receiptiqapp.com',
+        body: 'Данные хранятся, пока открыт ваш аккаунт. При удалении аккаунта в настройках данные аккаунта, чеки и изображения, бюджеты и цели, отправленные жалобы и поисковые копии удаляются безвозвратно. Чеки можно удалять и по одному. Если доступа к приложению нет, отправьте запрос на удаление со своего зарегистрированного адреса на destek@receiptiqapp.com.',
       },
     ],
   },

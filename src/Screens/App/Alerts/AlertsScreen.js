@@ -12,6 +12,7 @@ import { useTheme } from '../../../Context/ThemeContext';
 import { useLanguage } from '../../../Context/LanguageContext';
 import createStyles from './AlertsStyles';
 import { s, vs, ms } from '../../../Constants/Responsive';
+import { tx } from '../../../i18n';
 
 // Bildirim tipine göre renk ve ikon
 function getTypeStyle(type) {
@@ -27,11 +28,11 @@ function getTypeStyle(type) {
 function timeAgo(isoString) {
   const diff = Date.now() - new Date(isoString).getTime();
   const mins = Math.floor(diff / 60000);
-  if (mins < 60) return `${mins} dakika önce`;
+  if (mins < 60) return tx('{p0} dakika önce', { p0: mins });
   const hours = Math.floor(mins / 60);
-  if (hours < 24) return `${hours} saat önce`;
+  if (hours < 24) return tx('{p0} saat önce', { p0: hours });
   const days = Math.floor(hours / 24);
-  return `${days} gün önce`;
+  return tx('{p0} gün önce', { p0: days });
 }
 
 function AlertItem({ item, onRead, styles }) {

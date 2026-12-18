@@ -15,11 +15,13 @@ import uuid
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, func
 
+from app.services.money import money_for_user
 from app.core.formatting import tr_number
 from app.models.budget import Budget
 from app.models.receipt import Receipt
 from app.models.notification import Notification
 from app.services.receipt_dates import current_month_bounds, effective_receipt_date
+from app.core.i18n import tr
 
 # Frontend'deki CATEGORIES sabitiyle senkronize etiket haritası
 _CATEGORY_LABELS: dict[str, str] = {
@@ -70,8 +72,9 @@ async def check_and_notify_budget(
     month_start, month_end = current_month_bounds()
     effective_date = effective_receipt_date()
 
+    money = await money_for_user(db, user_id)
     spent_result = await db.execute(
-        select(func.coalesce(func.sum(Receipt.total_amount), 0))
+        select(func.coalesce(func.sum(money.expr(Receipt.total_amount, Receipt)), 0))
         .where(
             Receipt.user_id == user_id,
             Receipt.category == category,
@@ -81,7 +84,7 @@ async def check_and_notify_budget(
         )
     )
     total_spent = float(spent_result.scalar() or 0)
-    limit = float(budget.limit_amount)
+    limit = money.of(budget, "limit_amount")
 
     if total_spent < limit:
         return  # Limit aşılmadı
@@ -90,7 +93,9 @@ async def check_and_notify_budget(
     # aynı etiketle arama yapmalı (mesaj Türkçe etiketle yazılıyor, ham
     # kategori koduyla değil — aksi halde büyük/küçük harf uyuşmazlığından
     # eşleşme hiç bulunamaz ve tekrar önleme çalışmaz).
-    cat_label = _CATEGORY_LABELS.get(category, category)  # ID yoksa orijinali kullan
+    from app.models.user import User
+    lang = (await db.execute(select(User.language_preference).where(User.id == user_id))).scalar()
+    cat_label = tr(lang, _CATEGORY_LABELS.get(category, category))  # ID yoksa orijinali kullan
 
     # Bu ay için zaten okunmamış budget_exceeded bildirimi var mı?
     existing_result = await db.execute(
@@ -112,10 +117,11 @@ async def check_and_notify_budget(
         user_id=user_id,
         notification_type="budget_exceeded",
         receipt_id=receipt_id,
-        title="Bütçe Limiti Aşıldı!",
-        message=(
-            f'"{cat_label}" kategorisinde aylık ₺{tr_number(limit)} limitini '
-            f'₺{tr_number(overflow)} aştınız. Toplam harcama: ₺{tr_number(total_spent)}.'
+        title=tr(lang, "Bütçe Limiti Aşıldı!"),
+        message=tr(
+            lang,
+            '"{category}" kategorisinde aylık ₺{limit} limitini ₺{overflow} aştınız. Toplam harcama: ₺{total}.',
+            category=cat_label, limit=money.text(limit), overflow=money.text(overflow), total=money.text(total_spent),
         ),
     )
     db.add(notif)
@@ -139,14 +145,17 @@ async def check_and_notify_budget(
 
             if user_email:
                 asyncio.create_task(
-                    send_budget_exceeded_email(user_email, cat_label, total_spent, limit)
+                    send_budget_exceeded_email(user_email, cat_label, total_spent, limit, lang, money.symbol)
                 )
 
             asyncio.create_task(
                 send_push(
                     token=push_token,
-                    title="⚠️ Bütçe Limiti Aşıldı!",
-                    body=f'"{cat_label}" kategorisinde ₺{tr_number(limit, 0)} limitini ₺{tr_number(overflow, 0)} aştınız.',
+                    title="⚠️ " + tr(lang, "Bütçe Limiti Aşıldı!"),
+                    body=tr(
+                        lang, '"{category}" kategorisinde ₺{limit} limitini ₺{overflow} aştınız.',
+                        category=cat_label, limit=money.text(limit, 0), overflow=money.text(overflow, 0),
+                    ),
                     data={"type": "budget_exceeded", "category": category},
                 )
             )

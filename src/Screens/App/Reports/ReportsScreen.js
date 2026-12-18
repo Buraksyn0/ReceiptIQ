@@ -16,6 +16,7 @@ import { useLanguage } from '../../../Context/LanguageContext';
 import { useCurrency } from '../../../Context/CurrencyContext';
 import { CATEGORIES } from '../../../Constants/Categories';
 import { formatTR, formatShortTR } from '../../../Constants/Formatters';
+import { useTx } from '../../../i18n';
 
 const CHART_Y_AXIS_WIDTH = 36;
 const CHART_EDGE_SPACING = 6;
@@ -30,6 +31,7 @@ export function fitBars(totalWidth, count) {
 }
 
 function ReportsScreen({ navigation }) {
+  const tx = useTx();
   const { userToken } = useContext(AuthContext);
   const { colors } = useTheme();
   const { t } = useLanguage();
@@ -83,7 +85,7 @@ function ReportsScreen({ navigation }) {
         value: amount,
         displayValue: amount,
         color: catMeta.color,
-        label: catMeta.label,
+        label: tx(catMeta.label),
         icon: catMeta.icon,
         percentage: totalExpense > 0 ? formatTR((amount / totalExpense) * 100, 1) : 0,
       };
@@ -92,7 +94,7 @@ function ReportsScreen({ navigation }) {
     if (chartData.length === 0) {
       // value: 1 sadece pasta grafiğin boş görünmemesi için (gerçek bir tutar değil),
       // legend'de gösterilecek gerçek tutar displayValue: 0 olmalı.
-      chartData = [{ value: 1, displayValue: 0, color: '#E2E8F0', label: 'Gider Yok', icon: 'remove-circle-outline', percentage: 0 }];
+      chartData = [{ value: 1, displayValue: 0, color: '#E2E8F0', label: tx('Gider Yok'), icon: 'remove-circle-outline', percentage: 0 }];
     }
 
     return {

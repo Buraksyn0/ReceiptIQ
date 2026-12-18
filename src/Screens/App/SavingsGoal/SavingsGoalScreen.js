@@ -18,8 +18,10 @@ import { useTheme } from '../../../Context/ThemeContext';
 import { useCurrency } from '../../../Context/CurrencyContext';
 import { formatTR } from '../../../Constants/Formatters';
 import KeyboardAvoider from '../../../Components/KeyboardAvoider';
+import { useTx, dateLocale } from '../../../i18n';
 
 export default function SavingsGoalScreen({ navigation }) {
+  const tx = useTx();
   const { userToken } = useContext(AuthContext);
   const { colors } = useTheme();
   const { currencySymbol, convertAmount } = useCurrency();
@@ -115,9 +117,9 @@ export default function SavingsGoalScreen({ navigation }) {
   };
 
   const handleSave = async () => {
-    if (!title.trim()) return Alert.alert('Hata', 'Hedef adı gerekli.');
+    if (!title.trim()) return Alert.alert(tx('Hata'), tx('Hedef adı gerekli.'));
     const amount = parseFloat(targetAmount.replace(',', '.'));
-    if (!amount || amount <= 0) return Alert.alert('Hata', 'Geçerli bir tutar girin.');
+    if (!amount || amount <= 0) return Alert.alert(tx('Hata'), tx('Geçerli bir tutar girin.'));
 
     setSaving(true);
     try {
@@ -145,10 +147,10 @@ export default function SavingsGoalScreen({ navigation }) {
         setModalVisible(false);
         await fetchProgress();
       } else {
-        Alert.alert('Hata', 'Hedef kaydedilemedi.');
+        Alert.alert(tx('Hata'), tx('Hedef kaydedilemedi.'));
       }
     } catch (e) {
-      Alert.alert('Hata', 'Bağlantı hatası.');
+      Alert.alert(tx('Hata'), tx('Bağlantı hatası.'));
     } finally {
       setSaving(false);
     }
@@ -158,12 +160,12 @@ export default function SavingsGoalScreen({ navigation }) {
     const goal = progress?.goal;
     if (!goal) return;
     Alert.alert(
-      'Hedefi Sil',
-      'Bu tasarruf hedefini silmek istediğine emin misin?',
+      tx('Hedefi Sil'),
+      tx('Bu tasarruf hedefini silmek istediğine emin misin?'),
       [
-        { text: 'Vazgeç', style: 'cancel' },
+        { text: tx('Vazgeç'), style: 'cancel' },
         {
-          text: 'Sil', style: 'destructive',
+          text: tx('Sil'), style: 'destructive',
           onPress: async () => {
             try {
               await fetch(apiUrl(`/goals/${goal.id}`), {
@@ -180,12 +182,12 @@ export default function SavingsGoalScreen({ navigation }) {
 
   const handleComplete = () => {
     Alert.alert(
-      'Hedefi Tamamla 🎉',
-      'Bu hedefi tamamlandı olarak işaretleyip yeni bir hedef oluşturmak ister misin?',
+      tx('Hedefi Tamamla 🎉'),
+      tx('Bu hedefi tamamlandı olarak işaretleyip yeni bir hedef oluşturmak ister misin?'),
       [
-        { text: 'Vazgeç', style: 'cancel' },
+        { text: tx('Vazgeç'), style: 'cancel' },
         {
-          text: 'Tamamla',
+          text: tx('Tamamla'),
           onPress: async () => {
             const goal = progress?.goal;
             if (!goal) return;
@@ -221,11 +223,11 @@ export default function SavingsGoalScreen({ navigation }) {
     : null;
 
   const onTrackConfig = {
-    ahead:       { color: '#00C853', icon: 'rocket-outline',       label: 'Hedefinin önündesin!' },
-    on_track:    { color: '#00C853', icon: 'checkmark-circle-outline', label: 'Tam yolundasın' },
-    behind:      { color: '#FF5252', icon: 'warning-outline',      label: 'Hedefinin gerisindesin' },
-    completed:   { color: '#00C853', icon: 'trophy-outline',       label: 'Hedefe ulaştın! 🎉' },
-    no_deadline: { color: Colors.primary, icon: 'analytics-outline', label: 'Son tarih belirlenmedi' },
+    ahead:       { color: '#00C853', icon: 'rocket-outline',       label: tx('Hedefinin önündesin!') },
+    on_track:    { color: '#00C853', icon: 'checkmark-circle-outline', label: tx('Tam yolundasın') },
+    behind:      { color: '#FF5252', icon: 'warning-outline',      label: tx('Hedefinin gerisindesin') },
+    completed:   { color: '#00C853', icon: 'trophy-outline',       label: tx('Hedefe ulaştın! 🎉') },
+    no_deadline: { color: Colors.primary, icon: 'analytics-outline', label: tx('Son tarih belirlenmedi') },
   };
 
   return (
@@ -235,7 +237,7 @@ export default function SavingsGoalScreen({ navigation }) {
         <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
           <Ionicons name="arrow-back" size={24} color={colors.textMain} />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Tasarruf Hedefi</Text>
+        <Text style={styles.headerTitle}>{tx('Tasarruf Hedefi')}</Text>
         <TouchableOpacity onPress={openModal} style={styles.headerEditBtn}>
           <Ionicons name={goal ? 'pencil-outline' : 'add'} size={22} color={Colors.primary} />
         </TouchableOpacity>
@@ -257,11 +259,11 @@ export default function SavingsGoalScreen({ navigation }) {
                     <Text style={styles.goalTitle}>{goal.title}</Text>
                     {daysLeft !== null ? (
                       <Text style={styles.goalDeadline}>
-                        {new Date(goal.deadline).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' })}
-                        {' · '}{daysLeft === 0 ? 'Bugün son gün!' : `${daysLeft} gün kaldı`}
+                        {new Date(goal.deadline).toLocaleDateString(dateLocale(), { day: 'numeric', month: 'long', year: 'numeric' })}
+                        {' · '}{daysLeft === 0 ? tx('Bugün son gün!') : tx('{p0} gün kaldı', { p0: daysLeft })}
                       </Text>
                     ) : (
-                      <Text style={styles.goalDeadline}>Son tarih belirlenmedi</Text>
+                      <Text style={styles.goalDeadline}>{tx('Son tarih belirlenmedi')}</Text>
                     )}
                   </View>
                 </View>
@@ -281,7 +283,7 @@ export default function SavingsGoalScreen({ navigation }) {
                     </Text>
                   </View>
                   <Text style={{ fontSize: ms(11), color: colors.textSecondary, marginTop: vs(6), fontStyle: 'italic' }}>
-                    * Hedef oluşturulduğundan bu yana gelir − gider toplamına göre hesaplanır.
+                    {tx('* Hedef oluşturulduğundan bu yana gelir − gider toplamına göre hesaplanır.')}
                   </Text>
                 </View>
               </View>
@@ -293,21 +295,21 @@ export default function SavingsGoalScreen({ navigation }) {
                   <Text style={styles.statValue}>
                     {currencySymbol}{formatTR(convertAmount(savedAmount))}
                   </Text>
-                  <Text style={styles.statLabel}>Biriktirilen</Text>
+                  <Text style={styles.statLabel}>{tx('Biriktirilen')}</Text>
                 </View>
                 <View style={[styles.statCard, { backgroundColor: colors.card }]}>
                   <Ionicons name="time-outline" size={22} color={Colors.primary} />
                   <Text style={styles.statValue}>
                     {currencySymbol}{formatTR(convertAmount(remaining))}
                   </Text>
-                  <Text style={styles.statLabel}>Kalan</Text>
+                  <Text style={styles.statLabel}>{tx('Kalan')}</Text>
                 </View>
                 <View style={[styles.statCard, { backgroundColor: colors.card }]}>
                   <Ionicons name="flag-outline" size={22} color="#FF9800" />
                   <Text style={styles.statValue}>
                     {currencySymbol}{formatTR(convertAmount(targetAmt))}
                   </Text>
-                  <Text style={styles.statLabel}>Hedef</Text>
+                  <Text style={styles.statLabel}>{tx('Hedef')}</Text>
                 </View>
               </View>
 
@@ -320,7 +322,7 @@ export default function SavingsGoalScreen({ navigation }) {
                   </Text>
                   {requiredMonthly !== null && onTrack !== 'completed' && (
                     <Text style={[styles.trackSub, { color: colors.textSecondary }]}>
-                      Hedefe ulaşmak için aylık {currencySymbol}{formatTR(convertAmount(requiredMonthly))} biriktirmen gerekiyor
+                      {tx('Hedefe ulaşmak için aylık')}{' '}{currencySymbol}{formatTR(convertAmount(requiredMonthly))}{' '}{tx('biriktirmen gerekiyor')}
                     </Text>
                   )}
                 </View>
@@ -333,21 +335,21 @@ export default function SavingsGoalScreen({ navigation }) {
                     <Text style={styles.estimateValue}>
                       {avgMonthly > 0 ? `${currencySymbol}${formatTR(convertAmount(avgMonthly))}` : '—'}
                     </Text>
-                    <Text style={styles.estimateLabel}>Aylık ort. tasarruf</Text>
+                    <Text style={styles.estimateLabel}>{tx('Aylık ort. tasarruf')}</Text>
                   </View>
                   <View style={styles.estimateDivider} />
                   <View style={styles.estimateItem}>
                     <Text style={styles.estimateValue}>
-                      {estimatedMonths === 0 ? '🎉' : estimatedMonths !== null ? `~${estimatedMonths} ay` : '—'}
+                      {estimatedMonths === 0 ? '🎉' : estimatedMonths !== null ? tx('~{n} ay', { n: estimatedMonths }) : '—'}
                     </Text>
-                    <Text style={styles.estimateLabel}>Tahmini süre</Text>
+                    <Text style={styles.estimateLabel}>{tx('Tahmini süre')}</Text>
                   </View>
                   <View style={styles.estimateDivider} />
                   <View style={styles.estimateItem}>
                     <Text style={styles.estimateValue}>
                       {currencySymbol}{formatTR(convertAmount(remaining))}
                     </Text>
-                    <Text style={styles.estimateLabel}>Kalan tutar</Text>
+                    <Text style={styles.estimateLabel}>{tx('Kalan tutar')}</Text>
                   </View>
                 </View>
               </View>
@@ -355,7 +357,7 @@ export default function SavingsGoalScreen({ navigation }) {
               {/* AYLIK TASARRUF GRAFİĞİ */}
               {monthlySavings.length > 0 && (
                 <View style={[styles.chartCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
-                  <Text style={[styles.chartTitle, { color: colors.textMain }]}>Aylık Tasarruf</Text>
+                  <Text style={[styles.chartTitle, { color: colors.textMain }]}>{tx('Aylık Tasarruf')}</Text>
                   <MonthlySavingsChart data={monthlySavings} colors={colors} currencySymbol={currencySymbol} convertAmount={convertAmount} />
                 </View>
               )}
@@ -364,7 +366,7 @@ export default function SavingsGoalScreen({ navigation }) {
               {progressPercent >= 100 && (
                 <TouchableOpacity style={styles.completeBtn} onPress={handleComplete}>
                   <Ionicons name="trophy" size={20} color="#fff" />
-                  <Text style={styles.completeBtnText}>Hedefi Tamamla 🎉</Text>
+                  <Text style={styles.completeBtnText}>{tx('Hedefi Tamamla 🎉')}</Text>
                 </TouchableOpacity>
               )}
 
@@ -373,7 +375,7 @@ export default function SavingsGoalScreen({ navigation }) {
                 <View style={styles.dangerDivider} />
                 <TouchableOpacity style={styles.deleteBtn} onPress={handleDelete}>
                   <Ionicons name="trash-outline" size={16} color="#FF5252" />
-                  <Text style={styles.deleteBtnText}>Hedefi Sil</Text>
+                  <Text style={styles.deleteBtnText}>{tx('Hedefi Sil')}</Text>
                 </TouchableOpacity>
               </View>
             </>
@@ -383,13 +385,13 @@ export default function SavingsGoalScreen({ navigation }) {
               <View style={styles.emptyIcon}>
                 <Ionicons name="trophy-outline" size={56} color={Colors.primary} />
               </View>
-              <Text style={styles.emptyTitle}>Henüz hedef yok</Text>
+              <Text style={styles.emptyTitle}>{tx('Henüz hedef yok')}</Text>
               <Text style={styles.emptySubtitle}>
-                Tasarruf hedefi belirle ve ne kadar ilerlediğini takip et.
+                {tx('Tasarruf hedefi belirle ve ne kadar ilerlediğini takip et.')}
               </Text>
               <TouchableOpacity style={styles.createBtn} onPress={openModal}>
                 <Ionicons name="add" size={20} color="#fff" />
-                <Text style={styles.createBtnText}>Hedef Oluştur</Text>
+                <Text style={styles.createBtnText}>{tx('Hedef Oluştur')}</Text>
               </TouchableOpacity>
             </View>
           )}
@@ -410,7 +412,7 @@ export default function SavingsGoalScreen({ navigation }) {
           <Pressable style={[styles.overlay, { paddingTop: insets.top + vs(8) }]} onPress={Keyboard.dismiss}>
             <Pressable style={[styles.sheet, { backgroundColor: colors.card }]} onPress={() => {}}>
               <Text style={[styles.sheetTitle, { color: colors.textMain }]}>
-                {goal ? 'Hedefi Düzenle' : 'Yeni Hedef'}
+                {goal ? tx('Hedefi Düzenle') : tx('Yeni Hedef')}
               </Text>
 
               {/* Klavye açıkken alan daralırsa başlık sabit kalır, form kaydırılır */}
@@ -421,16 +423,16 @@ export default function SavingsGoalScreen({ navigation }) {
                 keyboardShouldPersistTaps="handled"
                 showsVerticalScrollIndicator={false}
               >
-                <Text style={[styles.inputLabel, { color: colors.textSecondary }]}>Hedef Adı</Text>
+                <Text style={[styles.inputLabel, { color: colors.textSecondary }]}>{tx('Hedef Adı')}</Text>
                 <TextInput
                   style={[styles.input, { backgroundColor: colors.background, color: colors.textMain, borderColor: colors.border }]}
-                  placeholder="Örn: Tatil Fonu, Araba, Acil Durum"
+                  placeholder={tx('Örn: Tatil Fonu, Araba, Acil Durum')}
                   placeholderTextColor={colors.textSecondary}
                   value={title}
                   onChangeText={setTitle}
                 />
 
-                <Text style={[styles.inputLabel, { color: colors.textSecondary }]}>Hedef Tutar</Text>
+                <Text style={[styles.inputLabel, { color: colors.textSecondary }]}>{tx('Hedef Tutar')}</Text>
                 <TextInput
                   style={[styles.input, { backgroundColor: colors.background, color: colors.textMain, borderColor: colors.border }]}
                   placeholder="0"
@@ -440,14 +442,14 @@ export default function SavingsGoalScreen({ navigation }) {
                   keyboardType="number-pad"
                 />
 
-                <Text style={[styles.inputLabel, { color: colors.textSecondary }]}>Son Tarih (isteğe bağlı)</Text>
+                <Text style={[styles.inputLabel, { color: colors.textSecondary }]}>{tx('Son Tarih (isteğe bağlı)')}</Text>
                 <TouchableOpacity
                   style={[styles.input, styles.dateInput, { backgroundColor: colors.background, borderColor: colors.border }]}
                   onPress={openDatePicker}
                 >
                   <Ionicons name="calendar-outline" size={18} color={colors.textSecondary} />
                   <Text style={{ marginLeft: 8, color: deadline ? colors.textMain : colors.textSecondary }}>
-                    {deadline ? deadline.toLocaleDateString('tr-TR') : 'Tarih seç'}
+                    {deadline ? deadline.toLocaleDateString(dateLocale()) : tx('Tarih seç')}
                   </Text>
                   {deadline && (
                     <TouchableOpacity onPress={() => { setDeadline(null); setShowDatePicker(false); }} style={{ marginLeft: 'auto' }}>
@@ -464,7 +466,7 @@ export default function SavingsGoalScreen({ navigation }) {
                       display="spinner"
                       minimumDate={new Date()}
                       onChange={(_, date) => { if (date) setTempDate(date); }}
-                      locale="tr-TR"
+                      locale={dateLocale()}
                       themeVariant="light"
                       style={{ backgroundColor: '#FFFFFF' }}
                     />
@@ -472,19 +474,19 @@ export default function SavingsGoalScreen({ navigation }) {
                       style={[styles.dateOkBtn, { margin: 8, marginTop: 0 }]}
                       onPress={() => { setDeadline(tempDate); setShowDatePicker(false); }}
                     >
-                      <Text style={styles.dateOkText}>Tamam</Text>
+                      <Text style={styles.dateOkText}>{tx('Tamam')}</Text>
                     </TouchableOpacity>
                   </View>
                 )}
 
                 <View style={styles.modalBtns}>
                   <TouchableOpacity style={styles.cancelBtn} onPress={() => setModalVisible(false)}>
-                    <Text style={{ color: colors.textSecondary, fontWeight: '600' }}>Vazgeç</Text>
+                    <Text style={{ color: colors.textSecondary, fontWeight: '600' }}>{tx('Vazgeç')}</Text>
                   </TouchableOpacity>
                   <TouchableOpacity style={styles.saveBtn} onPress={handleSave} disabled={saving}>
                     {saving
                       ? <ActivityIndicator color="#fff" size="small" />
-                      : <Text style={styles.saveBtnText}>Kaydet</Text>
+                      : <Text style={styles.saveBtnText}>{tx('Kaydet')}</Text>
                     }
                   </TouchableOpacity>
                 </View>

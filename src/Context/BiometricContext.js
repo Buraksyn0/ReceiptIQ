@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as LocalAuthentication from 'expo-local-authentication';
+import { useTx } from '../i18n';
 
 const BiometricContext = createContext({
   biometricEnabled: false,
@@ -15,6 +16,7 @@ const BiometricContext = createContext({
 const STORAGE_KEY = '@receiptiq_biometric_enabled';
 
 export function BiometricProvider({ children }) {
+  const tx = useTx();
   const [biometricEnabled, setBiometricEnabled] = useState(false);
   const [isSupported, setIsSupported] = useState(false);
   const [isLocked, setIsLocked] = useState(false);
@@ -40,11 +42,11 @@ export function BiometricProvider({ children }) {
     setBiometricEnabled(enabled);
   }, []);
 
-  const authenticate = useCallback(async (promptMessage = 'ReceiptIQ\'a giriş yap') => {
+  const authenticate = useCallback(async (promptMessage = tx('ReceiptIQ\'a giriş yap')) => {
     try {
       const result = await LocalAuthentication.authenticateAsync({
         promptMessage,
-        cancelLabel: 'İptal',
+        cancelLabel: tx('İptal'),
         disableDeviceFallback: false,  // PIN fallback açık
         requireConfirmation: false,    // Face ID'de "onay" adımını atla
       });

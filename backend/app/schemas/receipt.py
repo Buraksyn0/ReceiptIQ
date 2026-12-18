@@ -46,6 +46,9 @@ class Receipt(ReceiptBase):
     # Fiş fotoğrafı — tarama ile oluşturulmuş fişlerde dolu olur
     source_file_id: Optional[UUID] = None
     has_photo: bool = False
+    # Tutarın girildiği birim ve o birimdeki asıl tutar (total_amount ekran birimindedir)
+    currency: str = "TRY"
+    original_amount: Optional[Decimal] = None
     tags: List[TagSummary] = []
 
     @field_validator('tags', mode='before')

@@ -16,6 +16,11 @@ import WeeklySummaryScreen from '../Screens/App/WeeklySummary/WeeklySummaryScree
 import FinancialScoreScreen from '../Screens/App/FinancialScore/FinancialScoreScreen';
 import FinancialScoreChatScreen from '../Screens/App/FinancialScore/FinancialScoreChatScreen';
 import TagsScreen from '../Screens/App/Tags/TagsScreen';
+import withAiConsent from '../Components/AiConsent';
+
+// Bileşen dışarıda bir kez üretilmeli; her çizimde yeniden üretilirse ekran sıfırlanır
+const SavingsGoalChat = withAiConsent(SavingsGoalChatScreen);
+const FinancialScoreChat = withAiConsent(FinancialScoreChatScreen);
 
 const Stack = createStackNavigator();
 
@@ -53,14 +58,14 @@ function MainStack() {
 
       {/* Faz 8: Tasarruf hedefi */}
       <Stack.Screen name="SavingsGoal" component={SavingsGoalScreen} />
-      <Stack.Screen name="SavingsGoalChat" component={SavingsGoalChatScreen} />
+      <Stack.Screen name="SavingsGoalChat" component={SavingsGoalChat} />
 
       {/* Haftalık Özet */}
       <Stack.Screen name="WeeklySummary" component={WeeklySummaryScreen} />
 
       {/* Finansal Skor */}
       <Stack.Screen name="FinancialScore" component={FinancialScoreScreen} />
-      <Stack.Screen name="FinancialScoreChat" component={FinancialScoreChatScreen} />
+      <Stack.Screen name="FinancialScoreChat" component={FinancialScoreChat} />
 
       {/* Etiket sistemi */}
       <Stack.Screen name="Tags" component={TagsScreen} />

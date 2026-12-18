@@ -1,5 +1,5 @@
 import React from 'react';
-import { renderHook, waitFor } from '@testing-library/react-native';
+import { renderHook } from '@testing-library/react-native';
 import { CurrencyProvider, useCurrency } from './CurrencyContext';
 import { AuthContext } from './AuthContext';
 
@@ -23,53 +23,25 @@ function makeWrapper(currencyPreference) {
   };
 }
 
-test('TRY seçiliyken oran 1 olmalı, dönüşüm değeri değiştirmemeli', async () => {
+test('seçili birim ve simgesi kullanıcıdan gelmeli', async () => {
   // Bu kütüphanenin bu sürümünde renderHook bir Promise döndürüyor
   // (React 19'un eşzamanlı render desteği yüzünden) — await gerekiyor.
   const { result } = await renderHook(() => useCurrency(), {
-    wrapper: makeWrapper('TRY'),
+    wrapper: makeWrapper('EUR'),
   });
 
-  expect(result.current.currency).toBe('TRY');
-  expect(result.current.rate).toBe(1);
-  expect(result.current.convertAmount(100)).toBe(100);
+  expect(result.current.currency).toBe('EUR');
+  expect(result.current.currencySymbol).toBe('€');
 });
 
-afterEach(() => {
-  // Her testten sonra sahte fetch'i temizle, testler birbirini etkilemesin
+test('sunucudan gelen tutar ikinci kez çevrilmemeli ve kur isteği atılmamalı', async () => {
+  global.fetch = jest.fn();
+  const { result } = await renderHook(() => useCurrency(), {
+    wrapper: makeWrapper('EUR'),
+  });
+
+  expect(result.current.convertAmount('10.00')).toBe(10);
+  expect(result.current.convertAmount(null)).toBe(0);
+  expect(global.fetch).not.toHaveBeenCalled();
   delete global.fetch;
-});
-
-test('USD seçiliyken, fetch başarılı olursa API\'den gelen kuru kullanmalı', async () => {
-  // Gerçek ağ isteği atmak yerine, sahte bir "başarılı cevap" kuruyoruz
-  global.fetch = jest.fn(() =>
-    Promise.resolve({
-      json: () => Promise.resolve({ rates: { USD: 0.03 } }),
-    })
-  );
-
-  const { result } = await renderHook(() => useCurrency(), {
-    wrapper: makeWrapper('USD'),
-  });
-
-  // useEffect içindeki fetch asenkron tamamlanıyor — sonuç gelene kadar bekle
-  await waitFor(() => {
-    expect(result.current.rate).toBe(0.03);
-  });
-
-  expect(result.current.convertAmount(100)).toBeCloseTo(3);
-});
-
-test('USD seçiliyken, fetch başarısız olursa yedek kuru kullanmalı', async () => {
-  // fetch'in ağ hatasıyla reddedildiği (reject) durumu simüle ediyoruz
-  global.fetch = jest.fn(() => Promise.reject(new Error('ağ hatası')));
-
-  const { result } = await renderHook(() => useCurrency(), {
-    wrapper: makeWrapper('USD'),
-  });
-
-  await waitFor(() => {
-    // CurrencyContext.js'deki FALLBACK_RATES.USD değeri
-    expect(result.current.rate).toBe(0.0277);
-  });
 });

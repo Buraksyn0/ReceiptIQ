@@ -15,11 +15,12 @@ from fastapi import APIRouter, Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, func
 
+from app.services.money import Money
 from app.api import deps
 from app.models.user import User
 from app.models.receipt import Receipt
 from app.models.budget import Budget
-from app.core.formatting import TR_MONTHS
+from app.core.i18n import month_label, tr
 from app.services.receipt_dates import current_month_bounds, effective_receipt_date
 from app.services.savings import net_saved, receipts_since_goal
 
@@ -52,6 +53,7 @@ def _cat_label(cat: str) -> str:
 async def get_monthly(
     db: AsyncSession = Depends(deps.get_db),
     current_user: User = Depends(deps.get_current_user),
+    money: Money = Depends(deps.get_money),
 ):
     """
     Son 6 ayın aylık harcama toplamlarını döner.
@@ -77,7 +79,7 @@ async def get_monthly(
     for offset in range(6, -1, -1):  # 6 ay önce → bu ay
         year, month = _month_offset(current_year, current_month, -offset)
         result = await db.execute(
-            select(func.sum(Receipt.total_amount)).where(
+            select(func.sum(money.expr(Receipt.total_amount, Receipt))).where(
                 Receipt.user_id == current_user.id,
                 Receipt.total_amount > 0,
                 Receipt.receipt_type == "expense",
@@ -104,14 +106,14 @@ async def get_monthly(
         months_out.append({
             "year": year,
             "month": month,
-            "label": TR_MONTHS[month],
+            "label": month_label(current_user.language_preference, month),
             "total": round(total, 2),
             "mom_change": mom,
         })
 
     return {
         "months": months_out,
-        "current_month_label": TR_MONTHS[current_month],
+        "current_month_label": month_label(current_user.language_preference, current_month),
     }
 
 
@@ -119,6 +121,7 @@ async def get_monthly(
 async def get_categories(
     db: AsyncSession = Depends(deps.get_db),
     current_user: User = Depends(deps.get_current_user),
+    money: Money = Depends(deps.get_money),
 ):
     """
     Kullanıcının tüm zamanki gider kategorisi dağılımını döner.
@@ -127,14 +130,14 @@ async def get_categories(
         [{ "category": "market", "total": 1200.50, "count": 15, "percentage": 35.2 }, ...]
     """
     result = await db.execute(
-        select(Receipt.category, func.sum(Receipt.total_amount), func.count(Receipt.id))
+        select(Receipt.category, func.sum(money.expr(Receipt.total_amount, Receipt)), func.count(Receipt.id))
         .where(
             Receipt.user_id == current_user.id,
             Receipt.total_amount > 0,
             Receipt.receipt_type == "expense",
         )
         .group_by(Receipt.category)
-        .order_by(func.sum(Receipt.total_amount).desc())
+        .order_by(func.sum(money.expr(Receipt.total_amount, Receipt)).desc())
     )
     rows = result.all()
 
@@ -154,6 +157,7 @@ async def get_categories(
 async def get_forecast(
     db: AsyncSession = Depends(deps.get_db),
     current_user: User = Depends(deps.get_current_user),
+    money: Money = Depends(deps.get_money),
 ):
     """
     Bu ay için tahmini toplam harcama döner.
@@ -178,7 +182,7 @@ async def get_forecast(
 
     # Bu ay harcanan
     current_month_result = await db.execute(
-        select(func.sum(Receipt.total_amount)).where(
+        select(func.sum(money.expr(Receipt.total_amount, Receipt))).where(
             Receipt.user_id == current_user.id,
             Receipt.total_amount > 0,
             Receipt.receipt_type == "expense",
@@ -193,7 +197,7 @@ async def get_forecast(
     for offset in range(1, 4):  # 1, 2, 3 ay önce
         year, month = _month_offset(current_year, current_month, -offset)
         result = await db.execute(
-            select(func.sum(Receipt.total_amount)).where(
+            select(func.sum(money.expr(Receipt.total_amount, Receipt))).where(
                 Receipt.user_id == current_user.id,
                 Receipt.total_amount > 0,
                 Receipt.receipt_type == "expense",
@@ -253,6 +257,7 @@ async def get_forecast(
 async def get_anomalies(
     db: AsyncSession = Depends(deps.get_db),
     current_user: User = Depends(deps.get_current_user),
+    money: Money = Depends(deps.get_money),
 ):
     """
     Kullanıcının anomali olarak işaretlenmiş fişlerini döner (en yeniden eskiye).
@@ -274,7 +279,7 @@ async def get_anomalies(
             "id": str(r.id),
             "merchant_name": r.merchant_name,
             "category": r.category,
-            "total_amount": float(r.total_amount) if r.total_amount else None,
+            "total_amount": money.of(r) if r.total_amount else None,
             "receipt_date": r.receipt_date.isoformat() if r.receipt_date else None,
             "anomaly_score": r.anomaly_score,
         }
@@ -286,6 +291,7 @@ async def get_anomalies(
 async def get_weekly_summary(
     db: AsyncSession = Depends(deps.get_db),
     current_user: User = Depends(deps.get_current_user),
+    money: Money = Depends(deps.get_money),
 ):
     """
     Bu hafta (Pzt-Paz) ve geçen haftanın harcama özetini döner.
@@ -331,7 +337,7 @@ async def get_weekly_summary(
 
     async def _week_stats(start, end):
         result = await db.execute(
-            select(func.sum(Receipt.total_amount), func.count(Receipt.id))
+            select(func.sum(money.expr(Receipt.total_amount, Receipt)), func.count(Receipt.id))
             .where(
                 Receipt.user_id == current_user.id,
                 Receipt.receipt_type == "expense",
@@ -354,7 +360,7 @@ async def get_weekly_summary(
 
     # Bu haftanın kategori dağılımı (top 3)
     cat_result = await db.execute(
-        select(Receipt.category, func.sum(Receipt.total_amount))
+        select(Receipt.category, func.sum(money.expr(Receipt.total_amount, Receipt)))
         .where(
             Receipt.user_id == current_user.id,
             Receipt.receipt_type == "expense",
@@ -363,7 +369,7 @@ async def get_weekly_summary(
             Receipt.receipt_date < this_week_end,
         )
         .group_by(Receipt.category)
-        .order_by(func.sum(Receipt.total_amount).desc())
+        .order_by(func.sum(money.expr(Receipt.total_amount, Receipt)).desc())
         .limit(3)
     )
     cat_rows = cat_result.all()
@@ -377,24 +383,23 @@ async def get_weekly_summary(
     ]
 
     # Bütçe durumu (bu ayki — spent dinamik hesaplanır)
-    budget_result = await db.execute(
-        select(
-            func.sum(Budget.limit_amount),
-            func.coalesce(func.sum(Receipt.total_amount), 0.0),
-        )
-        .outerjoin(
-            Receipt,
-            (Budget.category == Receipt.category)
-            & (Budget.user_id == Receipt.user_id)
-            & (Receipt.receipt_type == "expense")
-            & (func.extract("year", Receipt.receipt_date) == now.year)
-            & (func.extract("month", Receipt.receipt_date) == now.month),
-        )
-        .where(Budget.user_id == current_user.id)
+    # Limit ve harcama ayrı sorgulanır: birleştirilirse limit her fiş için tekrar toplanır.
+    total_limit = float(
+        (await db.execute(
+            select(func.coalesce(func.sum(money.expr(Budget.limit_amount, Budget)), 0)).where(Budget.user_id == current_user.id)
+        )).scalar()
     )
-    brow = budget_result.one()
-    total_limit = float(brow[0] or 0)
-    total_spent_budget = float(brow[1] or 0)
+    total_spent_budget = float(
+        (await db.execute(
+            select(func.coalesce(func.sum(money.expr(Receipt.total_amount, Receipt)), 0)).where(
+                Receipt.user_id == current_user.id,
+                Receipt.receipt_type == "expense",
+                Receipt.category.in_(select(Budget.category).where(Budget.user_id == current_user.id)),
+                func.extract("year", Receipt.receipt_date) == now.year,
+                func.extract("month", Receipt.receipt_date) == now.month,
+            )
+        )).scalar()
+    )
 
     budget_status = None
     if total_limit > 0:
@@ -427,6 +432,7 @@ async def get_weekly_summary(
 async def get_financial_score(
     db: AsyncSession = Depends(deps.get_db),
     current_user: User = Depends(deps.get_current_user),
+    money: Money = Depends(deps.get_money),
 ):
     """
     Kullanıcının finansal sağlık skorunu hesaplar (0–100).
@@ -451,8 +457,8 @@ async def get_financial_score(
     recent_receipts = res.scalars().all()
 
     total_receipts = len(recent_receipts)
-    income_30 = sum(float(r.total_amount or 0) for r in recent_receipts if r.receipt_type == "income")
-    expense_30 = sum(float(r.total_amount or 0) for r in recent_receipts if r.receipt_type == "expense")
+    income_30 = sum(money.of(r) for r in recent_receipts if r.receipt_type == "income")
+    expense_30 = sum(money.of(r) for r in recent_receipts if r.receipt_type == "expense")
     anomaly_count = sum(1 for r in recent_receipts if r.is_anomaly)
 
     # ── Bu ayın bütçeleri ───────────────────────────────────────────────────
@@ -470,7 +476,7 @@ async def get_financial_score(
     total_spent = 0.0
     for b in budgets:
         spent_res = await db.execute(
-            select(func.coalesce(func.sum(Receipt.total_amount), 0)).where(
+            select(func.coalesce(func.sum(money.expr(Receipt.total_amount, Receipt)), 0)).where(
                 Receipt.user_id == current_user.id,
                 Receipt.category == b.category,
                 Receipt.receipt_type == "expense",
@@ -479,7 +485,8 @@ async def get_financial_score(
             )
         )
         spent = float(spent_res.scalar() or 0)
-        pct = (spent / b.limit_amount * 100) if b.limit_amount > 0 else 0
+        limit = money.of(b, "limit_amount")
+        pct = (spent / limit * 100) if limit > 0 else 0
         budget_usages.append(pct)
         total_spent += spent
 
@@ -495,12 +502,13 @@ async def get_financial_score(
 
     # Biriktirilen tutar: hedef ekranıyla aynı kural (hedef oluşturulduğundan bu yana)
     saved_amount = (
-        net_saved(await receipts_since_goal(db, current_user.id, active_goal))
+        net_saved(await receipts_since_goal(db, current_user.id, active_goal), money)
         if active_goal
         else 0
     )
 
     # ── FAKTÖR 1: Bütçe Uyumu (max 30) ────────────────────────────────────
+    lang = current_user.language_preference
     if budget_usages:
         avg_usage = sum(budget_usages) / len(budget_usages)
         over_budget_count = sum(1 for u in budget_usages if u > 100)
@@ -516,27 +524,27 @@ async def get_financial_score(
             budget_score = 0
         # Gösterilen yüzde bütçe ekranıyla aynı olsun: toplam harcama / toplam limit.
         # Puan yukarıdaki gibi kategori ortalamasından hesaplanmaya devam eder.
-        total_limit = sum(float(x.limit_amount) for x in budgets)
+        total_limit = sum(money.of(x, "limit_amount") for x in budgets)
         budget_pct = round(total_spent / total_limit * 100) if total_limit > 0 else 0
-        used = f"Bütçenin %{budget_pct} kadarını kullandın"
+        used = tr(lang, "Bütçenin %{pct} kadarını kullandın", pct=budget_pct)
         if budget_pct > 100:
-            budget_desc = f"Bütçen %{budget_pct - 100} oranında aşıldı."
+            budget_desc = tr(lang, "Bütçen %{pct} oranında aşıldı.", pct=budget_pct - 100)
         elif over_budget_count:
-            budget_desc = f"{used}, bazı kategorilerde limiti aştın."
+            budget_desc = tr(lang, "{used}, bazı kategorilerde limiti aştın.", used=used)
         elif budget_pct <= 70:
-            budget_desc = f"{used}, harika gidiyorsun!"
+            budget_desc = tr(lang, "{used}, harika gidiyorsun!", used=used)
         elif budget_pct <= 85:
-            budget_desc = f"{used}, dikkatli olman iyi olur."
+            budget_desc = tr(lang, "{used}, dikkatli olman iyi olur.", used=used)
         else:
-            budget_desc = f"{used}, sınıra yaklaşıyorsun."
+            budget_desc = tr(lang, "{used}, sınıra yaklaşıyorsun.", used=used)
     else:
         budget_score = 15  # Bütçe tanımlı değil → nötr
         budget_pct = 0
-        budget_desc = "İlk bütçeni oluştur ve harcamalarını kontrol altına al."
+        budget_desc = tr(lang, "İlk bütçeni oluştur ve harcamalarını kontrol altına al.")
 
     # ── FAKTÖR 2: Tasarruf Hedefi (max 25) ────────────────────────────────
     if active_goal:
-        target = float(active_goal.target_amount)
+        target = money.of(active_goal, "target_amount")
         progress_pct = min((saved_amount / target * 100) if target > 0 else 0, 100)
 
         # Süre bazlı beklenti hesabı
@@ -550,20 +558,20 @@ async def get_financial_score(
 
         if ratio >= 1.0:
             savings_score = 25
-            savings_desc = f"Hedefe %{round(progress_pct)} ulaştın, planın önünde!"
+            savings_desc = tr(lang, "Hedefe %{pct} ulaştın, planın önünde!", pct=round(progress_pct))
         elif ratio >= 0.75:
             savings_score = 18
-            savings_desc = f"Hedefe %{round(progress_pct)} ulaştın, biraz daha hız kazanabilirsin."
+            savings_desc = tr(lang, "Hedefe %{pct} ulaştın, biraz daha hız kazanabilirsin.", pct=round(progress_pct))
         elif ratio >= 0.5:
             savings_score = 12
-            savings_desc = f"Hedefe %{round(progress_pct)} ulaştın, planın gerisinde kalıyorsun."
+            savings_desc = tr(lang, "Hedefe %{pct} ulaştın, planın gerisinde kalıyorsun.", pct=round(progress_pct))
         else:
             savings_score = 5
-            savings_desc = f"Hedefe %{round(progress_pct)} ulaştın, tasarruflarını artırman gerekiyor."
+            savings_desc = tr(lang, "Hedefe %{pct} ulaştın, tasarruflarını artırman gerekiyor.", pct=round(progress_pct))
         savings_pct = round(progress_pct)
     else:
         savings_score = 12  # Hedef yok → nötr
-        savings_desc = "Bir hedef belirle, birikimini takip etmeye başla."
+        savings_desc = tr(lang, "Bir hedef belirle, birikimini takip etmeye başla.")
         savings_pct = 0
 
     # ── FAKTÖR 3: Harcama Düzenliliği (max 20) ────────────────────────────
@@ -571,23 +579,23 @@ async def get_financial_score(
         anomaly_rate = anomaly_count / total_receipts
         if anomaly_rate == 0:
             consistency_score = 20
-            consistency_desc = "Son 30 günde hiç anormal harcama yok, süper!"
+            consistency_desc = tr(lang, "Son 30 günde hiç anormal harcama yok, süper!")
         elif anomaly_rate < 0.05:
             consistency_score = 15
-            consistency_desc = f"{anomaly_count} küçük anormallik var ama genel tablo iyi."
+            consistency_desc = tr(lang, "{count} küçük anormallik var ama genel tablo iyi.", count=anomaly_count)
         elif anomaly_rate < 0.10:
             consistency_score = 10
-            consistency_desc = f"{anomaly_count} anormal harcama tespit edildi, gözden geçir."
+            consistency_desc = tr(lang, "{count} anormal harcama tespit edildi, gözden geçir.", count=anomaly_count)
         elif anomaly_rate < 0.20:
             consistency_score = 5
-            consistency_desc = f"{anomaly_count} anormal harcama var, harcama alışkanlıklarını incele."
+            consistency_desc = tr(lang, "{count} anormal harcama var, harcama alışkanlıklarını incele.", count=anomaly_count)
         else:
             consistency_score = 0
-            consistency_desc = f"Son 30 günde {anomaly_count} anormal harcama var, dikkat et!"
+            consistency_desc = tr(lang, "Son 30 günde {count} anormal harcama var, dikkat et!", count=anomaly_count)
         consistency_pct = round((1 - anomaly_rate) * 100)
     else:
         consistency_score = 10  # Veri yok → nötr
-        consistency_desc = "Fiş eklemeye başla, harcama alışkanlıkların ortaya çıksın."
+        consistency_desc = tr(lang, "Fiş eklemeye başla, harcama alışkanlıkların ortaya çıksın.")
         consistency_pct = 100
 
     # ── FAKTÖR 4: Gelir/Gider Dengesi (max 15) ────────────────────────────
@@ -595,78 +603,79 @@ async def get_financial_score(
         income_ratio = income_30 / expense_30 if expense_30 > 0 else 1.0
         if income_ratio >= 1.0:
             balance_score = 15
-            balance_desc = "Gelirin gideri karşılıyor, finansal denge yerinde."
+            balance_desc = tr(lang, "Gelirin gideri karşılıyor, finansal denge yerinde.")
         elif income_ratio >= 0.75:
             balance_score = 10
-            balance_desc = f"Gelirin giderin %{round(income_ratio * 100)}'ini karşılıyor."
+            balance_desc = tr(lang, "Gelirin giderin %{pct} kadarını karşılıyor.", pct=round(income_ratio * 100))
         elif income_ratio >= 0.5:
             balance_score = 5
-            balance_desc = "Giderler geliri önemli ölçüde aşıyor, dikkat et."
+            balance_desc = tr(lang, "Giderler geliri önemli ölçüde aşıyor, dikkat et.")
         else:
             balance_score = 0
-            balance_desc = "Gelir-gider dengesi kritik seviyede, acil önlem al."
+            balance_desc = tr(lang, "Gelir-gider dengesi kritik seviyede, acil önlem al.")
         balance_pct = min(round(income_ratio * 100), 100)
     elif income_30 > 0:
         balance_score = 15
-        balance_desc = "Gelir var, gider kaydedilmemiş."
+        balance_desc = tr(lang, "Gelir var, gider kaydedilmemiş.")
         balance_pct = 100
     else:
         balance_score = 7  # Veri yok → nötr
-        balance_desc = "Gelir ve giderlerini kaydet, dengenin nerede olduğunu gör."
+        balance_desc = tr(lang, "Gelir ve giderlerini kaydet, dengenin nerede olduğunu gör.")
         balance_pct = 50
 
     # ── FAKTÖR 5: Takip Aktifliği (max 10) ────────────────────────────────
     if total_receipts >= 20:
         activity_score = 10
-        activity_desc = f"Son 30 günde {total_receipts} fiş girdin, mükemmel takip!"
+        activity_desc = tr(lang, "Son 30 günde {count} fiş girdin, mükemmel takip!", count=total_receipts)
     elif total_receipts >= 10:
         activity_score = 7
-        activity_desc = f"Son 30 günde {total_receipts} fiş girdin, iyi gidiyorsun."
+        activity_desc = tr(lang, "Son 30 günde {count} fiş girdin, iyi gidiyorsun.", count=total_receipts)
     elif total_receipts >= 5:
         activity_score = 5
-        activity_desc = f"Son 30 günde {total_receipts} fiş girdin, daha düzenli takip faydalı olur."
+        activity_desc = tr(lang, "Son 30 günde {count} fiş girdin, daha düzenli takip faydalı olur.", count=total_receipts)
     elif total_receipts >= 1:
         activity_score = 2
-        activity_desc = f"Son 30 günde sadece {total_receipts} fiş var, daha sık kayıt tut."
+        activity_desc = tr(lang, "Son 30 günde sadece {count} fiş var, daha sık kayıt tut.", count=total_receipts)
     else:
         activity_score = 0
-        activity_desc = "Son 30 günde fiş girişi yok. Bugün ilk fişini ekle!"
+        activity_desc = tr(lang, "Son 30 günde fiş girişi yok. Bugün ilk fişini ekle!")
     activity_pct = min(round(total_receipts / 20 * 100), 100)
 
     # ── TOPLAM SKOR & HARF NOTU ────────────────────────────────────────────
     total_score = budget_score + savings_score + consistency_score + balance_score + activity_score
 
     if total_score >= 85:
-        grade, grade_label, grade_color = "A", "Mükemmel", "#2ECC71"
+        grade, grade_label, grade_color = "A", tr(lang, "Mükemmel"), "#2ECC71"
     elif total_score >= 70:
-        grade, grade_label, grade_color = "B", "İyi", "#00A878"
+        grade, grade_label, grade_color = "B", tr(lang, "İyi"), "#00A878"
     elif total_score >= 55:
-        grade, grade_label, grade_color = "C", "Orta", "#FF9800"
+        grade, grade_label, grade_color = "C", tr(lang, "Orta"), "#FF9800"
     elif total_score >= 40:
-        grade, grade_label, grade_color = "D", "Geliştirilebilir", "#FF7043"
+        grade, grade_label, grade_color = "D", tr(lang, "Geliştirilebilir"), "#FF7043"
     else:
-        grade, grade_label, grade_color = "F", "Dikkat Gerekiyor", "#FF5252"
+        grade, grade_label, grade_color = "F", tr(lang, "Dikkat Gerekiyor"), "#FF5252"
 
     # ── İYİLEŞTİRME ÖNERİLERİ ─────────────────────────────────────────────
     tips = []
     if budget_score < 22 and budget_usages:
         over = [b for b in budgets if budget_usages[budgets.index(b)] > 85]
         if over:
-            tips.append(f"{_cat_label(over[0].category)} kategorisinde bütçeni aştın veya sınıra yaklaştın.")
+            tips.append(tr(lang, "{category} kategorisinde bütçeni aştın veya sınıra yaklaştın.",
+                   category=tr(lang, _cat_label(over[0].category))))
     if budget_score == 15 and not budget_usages:
-        tips.append("Bütçe oluştur — harcamalarını kategori bazında kontrol altına al.")
+        tips.append(tr(lang, "Bütçe oluştur — harcamalarını kategori bazında kontrol altına al."))
     if savings_score < 18 and active_goal:
-        tips.append("Tasarruf hedefinize ulaşmak için aylık harcamalarını kısmayı dene.")
+        tips.append(tr(lang, "Tasarruf hedefinize ulaşmak için aylık harcamalarını kısmayı dene."))
     if savings_score == 12 and not active_goal:
-        tips.append("Bir tasarruf hedefi belirle — küçük bir hedefle başlamak bile skoru artırır.")
+        tips.append(tr(lang, "Bir tasarruf hedefi belirle — küçük bir hedefle başlamak bile skoru artırır."))
     if consistency_score < 15 and anomaly_count > 0:
-        tips.append(f"Analize göre {anomaly_count} olağandışı harcaman var. Fişlere göz at.")
+        tips.append(tr(lang, "Analize göre {count} olağandışı harcaman var. Fişlere göz at.", count=anomaly_count))
     if balance_score < 10 and expense_30 > 0:
-        tips.append("Giderler geliri aşıyor. Gereksiz harcamaları kısarak dengeyi kur.")
+        tips.append(tr(lang, "Giderler geliri aşıyor. Gereksiz harcamaları kısarak dengeyi kur."))
     if activity_score < 7:
-        tips.append("Fişlerini düzenli kaydetmek hem skoru yükseltir hem de bütçeni daha iyi kontrol etmeni sağlar.")
+        tips.append(tr(lang, "Fişlerini düzenli kaydetmek hem skoru yükseltir hem de bütçeni daha iyi kontrol etmeni sağlar."))
     if not tips:
-        tips.append("Finansal sağlığın çok iyi görünüyor! Aynı alışkanlıkları sürdür.")
+        tips.append(tr(lang, "Finansal sağlığın çok iyi görünüyor! Aynı alışkanlıkları sürdür."))
 
     return {
         "total_score": total_score,
@@ -677,7 +686,7 @@ async def get_financial_score(
         "factors": [
             {
                 "id": "budget",
-                "label": "Bütçe Uyumu",
+                "label": tr(lang, "Bütçe Uyumu"),
                 "score": budget_score,
                 "max_score": 30,
                 "percentage": budget_pct,
@@ -687,7 +696,7 @@ async def get_financial_score(
             },
             {
                 "id": "savings",
-                "label": "Tasarruf Hedefi",
+                "label": tr(lang, "Tasarruf Hedefi"),
                 "score": savings_score,
                 "max_score": 25,
                 "percentage": savings_pct,
@@ -697,7 +706,7 @@ async def get_financial_score(
             },
             {
                 "id": "consistency",
-                "label": "Harcama Düzenliliği",
+                "label": tr(lang, "Harcama Düzenliliği"),
                 "score": consistency_score,
                 "max_score": 20,
                 "percentage": consistency_pct,
@@ -707,7 +716,7 @@ async def get_financial_score(
             },
             {
                 "id": "balance",
-                "label": "Gelir/Gider Dengesi",
+                "label": tr(lang, "Gelir/Gider Dengesi"),
                 "score": balance_score,
                 "max_score": 15,
                 "percentage": balance_pct,
@@ -717,7 +726,7 @@ async def get_financial_score(
             },
             {
                 "id": "activity",
-                "label": "Takip Aktifliği",
+                "label": tr(lang, "Takip Aktifliği"),
                 "score": activity_score,
                 "max_score": 10,
                 "percentage": activity_pct,

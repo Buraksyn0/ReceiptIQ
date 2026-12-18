@@ -6,13 +6,19 @@ import Colors from '../../../Constants/Colors';
 import { apiUrl } from '../../../Constants/Config';
 import CustomInput from '../../../Components/CustomInput';
 import PrimaryButton from '../../../Components/PrimaryButton';
+import { useLanguage } from '../../../Context/LanguageContext';
+import authText from '../../../Constants/AuthTranslations';
 import AppleSignInButton from '../../../Components/AppleSignInButton';
 import styles from './SignInStyles';
+import { tx } from '../../../i18n';
+import LanguagePicker from '../../../Components/LanguagePicker';
 
 // BEYNİ İÇERİ AKTARIYORUZ
 import { AuthContext } from '../../../Context/AuthContext'; 
 
 function SignInScreen({ navigation, route }) {
+  const { language } = useLanguage();
+  const a = authText(language);
   // SİNİR SİSTEMİNİ BAĞLIYORUZ (Beyindeki 'login' fonksiyonunu çektik)
   const { login } = useContext(AuthContext);
 
@@ -20,11 +26,11 @@ function SignInScreen({ navigation, route }) {
   const [email, setEmail] = useState(''); // Doğru kullanım
   const [password, setPassword] = useState('');
   
-  const welcomeMessage = route.params?.name ? `, ${route.params.name}` : " Back";
+  const welcome = route.params?.name ? a.welcomeName(route.params.name) : a.welcomeBack;
 
   const handleLogin = async () => {
     if (!email || !password) {
-      alert("Email ve şifre boş olamaz!");
+      alert(a.emptyLogin);
       return;
     }
 
@@ -50,11 +56,11 @@ function SignInScreen({ navigation, route }) {
         // Şifre doğru ama e-posta doğrulanmamış: kod ekranına git, kodu yeniden gönder
         navigation.navigate('VerifyEmail', { email: email.trim().toLowerCase(), autoSend: true });
       } else {
-        alert("Giriş başarısız: " + (data.detail || "Hatalı email veya şifre"));
+        alert(a.loginFailed(tx(data.detail) || a.wrongCredentials));
       }
 
     } catch (error) {
-      alert("Sunucuya bağlanılamadı.");
+      alert(a.serverError);
     }
   };
 
@@ -62,6 +68,7 @@ function SignInScreen({ navigation, route }) {
     <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
     <View style={{ flex: 1, backgroundColor: Colors.background }}>
       <SafeAreaView style={styles.screen}>
+        <LanguagePicker style={{ alignSelf: 'flex-end', marginRight: 16, marginTop: 8 }} />
         <KeyboardAvoidingView
           behavior={Platform.OS === "ios" ? "padding" : "height"}
           style={styles.container}
@@ -71,14 +78,14 @@ function SignInScreen({ navigation, route }) {
               <Ionicons name="receipt-outline" size={32} color={Colors.primary} />
             </View>
             <Text style={styles.appName}>ReceiptIQ</Text>
-            <Text style={styles.welcomeText}>Welcome{welcomeMessage}</Text>
-            <Text style={styles.subText}>Log in to manage your expenses securely.</Text>
+            <Text style={styles.welcomeText}>{welcome}</Text>
+            <Text style={styles.subText}>{a.signInSubtitle}</Text>
           </View>
 
           <View style={styles.formContainer}>
             <CustomInput 
               icon="mail-outline"
-              placeholder="Email"
+              placeholder={a.email}
               keyboardType="email-address"
               autoCapitalize="none"
               value={email}
@@ -86,7 +93,7 @@ function SignInScreen({ navigation, route }) {
             />
             <CustomInput
               icon="lock-closed-outline"
-              placeholder="Password"
+              placeholder={a.password}
               isPassword={true}
               secureTextEntry={!isPasswordVisible}
               onTogglePassword={() => setPasswordVisible(!isPasswordVisible)}
@@ -95,25 +102,25 @@ function SignInScreen({ navigation, route }) {
               textContentType="password"
             />
             <TouchableOpacity style={styles.forgotContainer} onPress={() => navigation.navigate('ForgotPassword')}>
-              <Text style={styles.forgotText}>Forgot Password?</Text>
+              <Text style={styles.forgotText}>{a.forgotPasswordLink}</Text>
             </TouchableOpacity>
 
             <PrimaryButton onPress={handleLogin}>
-              Sign In
+              {a.signIn}
             </PrimaryButton>
           </View>
 
           <View style={styles.footerContainer}>
              <View style={styles.dividerContainer}>
-                <View style={styles.divider} /><Text style={styles.dividerText}>OR</Text><View style={styles.divider} />
+                <View style={styles.divider} /><Text style={styles.dividerText}>{a.or}</Text><View style={styles.divider} />
              </View>
              <View style={styles.socialButtonsContainer}>
                 <AppleSignInButton />
              </View>
              <View style={styles.signUpContainer}>
-                <Text style={styles.subText}>Don't have an account? </Text>
+                <Text style={styles.subText}>{a.noAccount}</Text>
                 <TouchableOpacity onPress={() => navigation.navigate('SignUp')}>
-                  <Text style={styles.signUpText}>Sign Up</Text>
+                  <Text style={styles.signUpText}>{a.signUp}</Text>
                 </TouchableOpacity>
              </View>
           </View>

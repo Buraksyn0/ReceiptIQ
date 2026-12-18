@@ -43,3 +43,5 @@ class ConfirmReceiptFromUpload(BaseModel):
     receipt_date: Optional[datetime] = None
     category: str = "other"
     text_content: Optional[str] = None
+    # Fişin üzerinde okunan para birimi; yoksa kullanıcının ekran birimi
+    currency: Optional[str] = None

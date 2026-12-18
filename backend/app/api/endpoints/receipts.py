@@ -1,3 +1,4 @@
+from decimal import Decimal
 import csv
 import io
 import os
@@ -11,7 +12,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, delete
 from sqlalchemy.orm import selectinload
 
+from app.services.money import Money
 from app.core.formatting import tr_number
+from app.core.i18n import tr
+from app.core.pdf_font import FONT, add_fonts, fit
+from app.api.endpoints.analytics import CATEGORY_LABELS
 from app.api import deps
 from app.models.user import User
 from app.models.receipt import Receipt
@@ -43,10 +48,20 @@ async def _get_owned_receipt(
     return receipt
 
 
+def _present(receipt: Receipt, money: Money) -> ReceiptSchema:
+    """Fişi, tutarı ekranın para biriminde olacak şekilde döndürür (kayıt değişmez)."""
+    out = ReceiptSchema.model_validate(receipt)
+    out.original_amount = receipt.total_amount
+    if receipt.total_amount is not None:
+        out.total_amount = Decimal(f"{money.of(receipt):.2f}")
+    return out
+
+
 @router.get("/", response_model=List[ReceiptSchema])
 async def read_receipts(
     db: AsyncSession = Depends(deps.get_db),
     current_user: User = Depends(deps.get_current_user),
+    money: Money = Depends(deps.get_money),
 ):
     """Giriş yapmış kullanıcının tüm fişlerini döner."""
     from app.models.tag import ReceiptTag
@@ -55,13 +70,14 @@ async def read_receipts(
         .where(Receipt.user_id == current_user.id)
         .options(selectinload(Receipt.tags).selectinload(ReceiptTag.tag))
     )
-    return result.scalars().all()
+    return [_present(r, money) for r in result.scalars().all()]
 
 
 @router.get("/export/csv")
 async def export_receipts_csv(
     db: AsyncSession = Depends(deps.get_db),
     current_user: User = Depends(deps.get_current_user),
+    money: Money = Depends(deps.get_money),
 ):
     """Kullanıcının tüm fişlerini CSV olarak döner."""
     result = await db.execute(
@@ -71,17 +87,20 @@ async def export_receipts_csv(
     )
     receipts = result.scalars().all()
 
+    lang = current_user.language_preference
     output = io.StringIO()
+    output.write("\ufeff")  # Excel'in harfleri doğru okuması için
     writer = csv.writer(output)
-    writer.writerow(["Date", "Merchant", "Category", "Type", "Amount"])
+    writer.writerow([tr(lang, h) for h in ("Tarih", "Mağaza / Açıklama", "Kategori", "Tür", "Tutar", "Para Birimi")])
 
     for r in receipts:
         writer.writerow([
             str(r.receipt_date)[:10] if r.receipt_date else "",
             r.merchant_name or "",
-            r.category or "",
-            r.receipt_type or "",
-            str(r.total_amount or ""),
+            tr(lang, CATEGORY_LABELS.get(r.category or "", r.category or "")),
+            tr(lang, "Gelir" if r.receipt_type == "income" else "Gider"),
+            f"{money.of(r):.2f}" if r.total_amount is not None else "",
+            money.currency,
         ])
 
     output.seek(0)
@@ -92,19 +111,11 @@ async def export_receipts_csv(
     )
 
 
-def _ascii(text: str) -> str:
-    """Türkçe ve özel karakterleri PDF-güvenli ASCII'ye çevirir."""
-    table = str.maketrans(
-        "şŞğĞüÜöÖçÇıİ",
-        "sSgGuUoOcCiI"
-    )
-    return text.translate(table).replace("₺", "TL")
-
-
 @router.get("/export/pdf")
 async def export_receipts_pdf(
     db: AsyncSession = Depends(deps.get_db),
     current_user: User = Depends(deps.get_current_user),
+    money: Money = Depends(deps.get_money),
 ):
     """Kullanıcının tüm fişlerini profesyonel PDF olarak döner."""
     result = await db.execute(
@@ -114,33 +125,38 @@ async def export_receipts_pdf(
     )
     receipts = result.scalars().all()
 
-    total_income = sum(float(r.total_amount or 0) for r in receipts if r.receipt_type == "income")
-    total_expense = sum(float(r.total_amount or 0) for r in receipts if r.receipt_type != "income")
+    total_income = sum(money.of(r) for r in receipts if r.receipt_type == "income")
+    total_expense = sum(money.of(r) for r in receipts if r.receipt_type != "income")
     balance = total_income - total_expense
     now = datetime.now().strftime("%d.%m.%Y")
+    lang = current_user.language_preference
+
+    def signed(value: float) -> str:
+        return f"-{money.text(-value)}" if value < 0 else money.text(value)
 
     class PDF(FPDF):
         def header(self):
             self.set_fill_color(108, 99, 255)
             self.rect(0, 0, 210, 28, 'F')
-            self.set_font("helvetica", "B", 20)
+            self.set_font(FONT, "B", 20)
             self.set_text_color(255, 255, 255)
             self.set_xy(14, 6)
             self.cell(0, 10, "ReceiptIQ", ln=False)
-            self.set_font("helvetica", "", 9)
+            self.set_font(FONT, "", 9)
             self.set_text_color(220, 215, 255)
             self.set_xy(14, 17)
-            name = _ascii(current_user.full_name or current_user.email or "")
-            self.cell(0, 6, f"Finansal Rapor  |  {name}  |  {now}")
+            name = current_user.full_name or current_user.email or ""
+            self.cell(0, 6, tr(lang, "Finansal Rapor") + f"  |  {name}  |  {now}")
             self.ln(18)
 
         def footer(self):
             self.set_y(-12)
-            self.set_font("helvetica", "", 7)
+            self.set_font(FONT, "", 7)
             self.set_text_color(160, 163, 189)
-            self.cell(0, 6, f"Bu rapor ReceiptIQ tarafindan {now} tarihinde olusturulmustur.", align="C")
+            self.cell(0, 6, tr(lang, "Bu rapor ReceiptIQ tarafından {date} tarihinde oluşturulmuştur.", date=now), align="C")
 
     pdf = PDF()
+    add_fonts(pdf)
     pdf.set_auto_page_break(auto=True, margin=15)
     pdf.add_page()
     pdf.set_margins(14, 14, 14)
@@ -151,20 +167,20 @@ async def export_receipts_pdf(
     card_w = (210 - 28 - 8) / 3
     x_start = 14
     cards = [
-        ("Toplam Gelir", f"TL {tr_number(total_income)}",  (0, 200, 83)),
-        ("Toplam Gider", f"TL {tr_number(total_expense)}", (255, 82, 82)),
-        ("Net Bakiye",   f"TL {tr_number(balance)}",        (108, 99, 255)),
+        ("Toplam Gelir", signed(total_income),  (0, 200, 83)),
+        ("Toplam Gider", signed(total_expense), (255, 82, 82)),
+        ("Net Bakiye",   signed(balance),       (108, 99, 255)),
     ]
     for i, (label, value, color) in enumerate(cards):
         x = x_start + i * (card_w + 4)
         pdf.set_fill_color(247, 248, 255)
         pdf.set_draw_color(229, 231, 235)
         pdf.rect(x, card_y, card_w, card_h, 'FD')
-        pdf.set_font("helvetica", "", 8)
+        pdf.set_font(FONT, "", 8)
         pdf.set_text_color(107, 114, 128)
         pdf.set_xy(x, card_y + 4)
-        pdf.cell(card_w, 5, label, align="C")
-        pdf.set_font("helvetica", "B", 13)
+        pdf.cell(card_w, 5, tr(lang, label), align="C")
+        pdf.set_font(FONT, "B", 13)
         pdf.set_text_color(*color)
         pdf.set_xy(x, card_y + 11)
         pdf.cell(card_w, 6, value, align="C")
@@ -172,31 +188,31 @@ async def export_receipts_pdf(
     pdf.set_y(card_y + card_h + 8)
 
     # Bölüm başlığı
-    pdf.set_font("helvetica", "B", 11)
+    pdf.set_font(FONT, "B", 11)
     pdf.set_text_color(26, 29, 30)
-    pdf.cell(0, 8, f"Islem Gecmisi  ({len(receipts)} kayit)", new_x="LMARGIN", new_y="NEXT")
+    pdf.cell(0, 8, tr(lang, "İşlem Geçmişi  ({count} kayıt)", count=len(receipts)), new_x="LMARGIN", new_y="NEXT")
     pdf.ln(1)
 
     # Tablo başlık satırı
     col_w = [28, 62, 36, 22, 30]
-    headers = ["Tarih", "Magaza / Aciklama", "Kategori", "Tur", "Tutar"]
+    headers = [tr(lang, h) for h in ("Tarih", "Mağaza / Açıklama", "Kategori", "Tür", "Tutar")]
 
     pdf.set_fill_color(108, 99, 255)
     pdf.set_text_color(255, 255, 255)
-    pdf.set_font("helvetica", "B", 8)
+    pdf.set_font(FONT, "B", 8)
     for w, h in zip(col_w, headers):
-        pdf.cell(w, 8, h, border=0, align="C", fill=True)
+        pdf.cell(w, 8, fit(pdf, h, w), border=0, align="C", fill=True)
     pdf.ln()
 
     # Satırlar
-    pdf.set_font("helvetica", "", 8)
+    pdf.set_font(FONT, "", 8)
     for idx, r in enumerate(receipts):
         date_str = str(r.receipt_date)[:10] if r.receipt_date else "-"
         is_income = r.receipt_type == "income"
-        merchant = _ascii((r.merchant_name or "-"))[:28]
-        category = _ascii((r.category or "-"))[:18]
-        tur = "Gelir" if is_income else "Gider"
-        amount = f"{'+'if is_income else '-'}TL {tr_number(float(r.total_amount or 0))}"
+        merchant = r.merchant_name or "-"
+        category = tr(lang, CATEGORY_LABELS.get(r.category or "", r.category or "-"))
+        tur = tr(lang, "Gelir" if is_income else "Gider")
+        amount = f"{'+'if is_income else '-'}{money.text(money.of(r))}"
 
         bg = (255, 255, 255) if idx % 2 == 0 else (247, 248, 255)
         pdf.set_fill_color(*bg)
@@ -208,11 +224,11 @@ async def export_receipts_pdf(
         for w, val, align in zip(col_w, row_data, aligns):
             if val == amount:
                 pdf.set_text_color(0, 200, 83) if is_income else pdf.set_text_color(255, 82, 82)
-                pdf.set_font("helvetica", "B", 8)
+                pdf.set_font(FONT, "B", 8)
             else:
                 pdf.set_text_color(26, 29, 30)
-                pdf.set_font("helvetica", "", 8)
-            pdf.cell(w, 7, val, border="B", align=align, fill=True)
+                pdf.set_font(FONT, "", 8)
+            pdf.cell(w, 7, fit(pdf, val, w), border="B", align=align, fill=True)
         pdf.ln()
 
     buffer = io.BytesIO(pdf.output())
@@ -229,9 +245,12 @@ async def create_receipt(
     db: AsyncSession = Depends(deps.get_db),
     receipt_in: ReceiptCreate,
     current_user: User = Depends(deps.get_current_user),
+    ai_allowed: bool = Depends(deps.get_ai_allowed),
+    money: Money = Depends(deps.get_money),
 ):
     """Yeni fiş oluştur."""
     receipt = Receipt(**receipt_in.model_dump(), user_id=current_user.id)
+    money.stamp(receipt)
     db.add(receipt)
     await db.flush()  # receipt.id elde et
 
@@ -256,24 +275,27 @@ async def create_receipt(
     receipt = result.scalars().first()
 
     # Qdrant'a indexle (hata olursa fiş yine de kaydedilir)
-    try:
-        from app.services.vector_store import index_receipt
-        index_receipt(
-            receipt_id=receipt.id,
-            user_id=current_user.id,
-            text=receipt.text_content or f"{receipt.merchant_name or ''} {receipt.category or ''}",
-            metadata={
-                "merchant_name": receipt.merchant_name or "",
-                "category": receipt.category or "",
-                "amount": str(receipt.total_amount) if receipt.total_amount else "",
-                "date": receipt.receipt_date.isoformat() if receipt.receipt_date else "",
-                "text": (receipt.text_content or "")[:500],
-            },
-        )
-    except Exception:
-        pass
+    if ai_allowed:
+        try:
+            from app.services.vector_store import index_receipt
+            index_receipt(
+                receipt_id=receipt.id,
+                user_id=current_user.id,
+                text=receipt.text_content or f"{receipt.merchant_name or ''} {receipt.category or ''}",
+                metadata={
+                    "merchant_name": receipt.merchant_name or "",
+                    "category": receipt.category or "",
+                    "amount": str(receipt.total_amount) if receipt.total_amount else "",
+                    "currency": receipt.currency,
+                    "fx_rate": float(receipt.fx_rate or 1),
+                    "date": receipt.receipt_date.isoformat() if receipt.receipt_date else "",
+                    "text": (receipt.text_content or "")[:500],
+                },
+            )
+        except Exception:
+            pass
 
-    return receipt
+    return _present(receipt, money)
 
 
 @router.get("/{receipt_id}/image")
@@ -317,9 +339,10 @@ async def read_receipt(
     receipt_id: uuid.UUID,
     db: AsyncSession = Depends(deps.get_db),
     current_user: User = Depends(deps.get_current_user),
+    money: Money = Depends(deps.get_money),
 ):
     """Tek bir fişi getir."""
-    return await _get_owned_receipt(receipt_id, db, current_user)
+    return _present(await _get_owned_receipt(receipt_id, db, current_user), money)
 
 
 @router.put("/{receipt_id}", response_model=ReceiptSchema)
@@ -329,6 +352,7 @@ async def update_receipt(
     receipt_in: ReceiptUpdate,
     db: AsyncSession = Depends(deps.get_db),
     current_user: User = Depends(deps.get_current_user),
+    money: Money = Depends(deps.get_money),
 ):
     """Fiş güncelle (yalnız sahibi)."""
     receipt = await _get_owned_receipt(receipt_id, db, current_user)
@@ -346,11 +370,14 @@ async def update_receipt(
         db.add(feedback)
 
     for field, value in update_data.items():
-        setattr(receipt, field, value)
+        if field == "total_amount":
+            money.assign(receipt, field, value)
+        else:
+            setattr(receipt, field, value)
     db.add(receipt)
     await db.commit()
     await db.refresh(receipt)
-    return receipt
+    return _present(receipt, money)
 
 
 @router.delete("/{receipt_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -385,7 +412,7 @@ async def delete_all_receipts(
     return None
 
 
-@router.post("/reindex", status_code=200)
+@router.post("/reindex", status_code=200, dependencies=[Depends(deps.require_ai)])
 async def reindex_receipts(
     db: AsyncSession = Depends(deps.get_db),
     current_user: User = Depends(deps.get_current_user),
@@ -412,6 +439,8 @@ async def reindex_receipts(
                 "merchant_name": r.merchant_name or "",
                 "category": r.category or "",
                 "amount": str(r.total_amount) if r.total_amount else "",
+                "currency": r.currency,
+                "fx_rate": float(r.fx_rate or 1),
                 "date": r.receipt_date.isoformat() if r.receipt_date else "",
                 "text": text[:500],
             },

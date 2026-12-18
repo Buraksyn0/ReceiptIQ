@@ -17,6 +17,9 @@ class Receipt(Base):
     )
     merchant_name: Mapped[str | None] = mapped_column(String)
     total_amount: Mapped[Decimal | None] = mapped_column(Numeric(10, 2))
+    # Tutarın girildiği para birimi ve o günkü kur (1 birim = kaç TL); bkz. services/money.py
+    currency: Mapped[str] = mapped_column(String(3), default="TRY", server_default="TRY", nullable=False)
+    fx_rate: Mapped[Decimal] = mapped_column(Numeric(18, 8), default=1, server_default="1", nullable=False)
     receipt_type: Mapped[str] = mapped_column(
         String, default="expense", server_default="expense"
     )

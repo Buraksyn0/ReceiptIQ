@@ -17,8 +17,10 @@ import { matchesTransactionSearch } from '../../../Constants/SearchUtils';
 import { useCurrency } from '../../../Context/CurrencyContext';
 import { useDateFormat } from '../../../Context/DateFormatContext';
 import { formatTR } from '../../../Constants/Formatters';
+import { useTx } from '../../../i18n';
 
 function TransactionsScreen({ navigation }) {
+  const tx = useTx();
   const { userToken } = useContext(AuthContext);
   const { currencySymbol, convertAmount } = useCurrency();
   const { formatDate } = useDateFormat();
@@ -137,12 +139,12 @@ function TransactionsScreen({ navigation }) {
   // SİL
   const handleDelete = (item) => {
     Alert.alert(
-      'İşlemi Sil',
-      `"${item.merchant_name || 'Bu işlem'}" silinecek. Emin misin?`,
+      tx('İşlemi Sil'),
+      tx('"{p0}" silinecek. Emin misin?', { p0: item.merchant_name || tx('Bu işlem') }),
       [
-        { text: 'İptal', style: 'cancel' },
+        { text: tx('İptal'), style: 'cancel' },
         {
-          text: 'Sil', style: 'destructive',
+          text: tx('Sil'), style: 'destructive',
           onPress: async () => {
             try {
               const res = await fetch(apiUrl(`/receipts/${item.id}`), {
@@ -154,7 +156,7 @@ function TransactionsScreen({ navigation }) {
                 closeDetail();
               }
             } catch (e) {
-              Alert.alert('Hata', 'Silme işlemi başarısız.');
+              Alert.alert(tx('Hata'), tx('Silme işlemi başarısız.'));
             }
           },
         },
@@ -165,12 +167,12 @@ function TransactionsScreen({ navigation }) {
   // TÜMÜNÜ SİL
   const handleDeleteAll = () => {
     Alert.alert(
-      'Tüm İşlemleri Sil',
-      'Tüm işlem geçmişin kalıcı olarak silinecek. Emin misin?',
+      tx('Tüm İşlemleri Sil'),
+      tx('Tüm işlem geçmişin kalıcı olarak silinecek. Emin misin?'),
       [
-        { text: 'İptal', style: 'cancel' },
+        { text: tx('İptal'), style: 'cancel' },
         {
-          text: 'Tümünü Sil', style: 'destructive',
+          text: tx('Tümünü Sil'), style: 'destructive',
           onPress: async () => {
             try {
               const res = await fetch(apiUrl('/receipts/'), {
@@ -181,7 +183,7 @@ function TransactionsScreen({ navigation }) {
                 setTransactions([]);
               }
             } catch (e) {
-              Alert.alert('Hata', 'Silme işlemi başarısız.');
+              Alert.alert(tx('Hata'), tx('Silme işlemi başarısız.'));
             }
           },
         },
@@ -263,7 +265,7 @@ function TransactionsScreen({ navigation }) {
         onPress={() => handleDelete(item)}
       >
         <Ionicons name="trash-outline" size={22} color="#fff" />
-        <Text style={styles.deleteActionText}>Sil</Text>
+        <Text style={styles.deleteActionText}>{tx('Sil')}</Text>
       </TouchableOpacity>
     );
 
@@ -280,7 +282,7 @@ function TransactionsScreen({ navigation }) {
             </View>
             <View style={{ flex: 1 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: s(6) }}>
-                <Text style={styles.merchantName} numberOfLines={1}>{item.merchant_name || catMeta.label}</Text>
+                <Text style={styles.merchantName} numberOfLines={1}>{item.merchant_name || tx(catMeta.label)}</Text>
                 {item.is_anomaly && (
                   <View style={styles.anomalyBadge}>
                     <Ionicons name="warning" size={10} color="#FF9800" />
@@ -354,7 +356,7 @@ function TransactionsScreen({ navigation }) {
     ? (CATEGORIES.find(c => c.label === detailItem.category || c.id === detailItem.category) || CATEGORIES.find(c => c.id === 'other'))
     : null;
   const detailImageUri = detailItem?.has_photo
-    ? apiUrl(`/receipts/${detailItem.id}/image`) + `?token=${userToken}`
+    ? apiUrl(`/receipts/${detailItem.id}/image?token=${userToken}`)
     : null;
 
   return (
@@ -364,7 +366,7 @@ function TransactionsScreen({ navigation }) {
         <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
           <Ionicons name="chevron-back" size={24} color="#1A1D1E" />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Tüm İşlemler</Text>
+        <Text style={styles.headerTitle}>{tx('Tüm İşlemler')}</Text>
         <View style={{ flexDirection: 'row', gap: s(8) }}>
           {transactions.length > 0 && (
             <TouchableOpacity onPress={handleDeleteAll} style={[styles.filterBtn, { backgroundColor: '#FFF5F5' }]}>
@@ -385,14 +387,14 @@ function TransactionsScreen({ navigation }) {
           onPress={() => setSortMode('date')}
         >
           <Ionicons name="calendar-outline" size={13} color={sortMode === 'date' ? '#fff' : '#718096'} style={{ marginRight: s(4) }} />
-          <Text style={[styles.sortBtnText, sortMode === 'date' && styles.sortBtnTextActive]}>Tarihe Göre</Text>
+          <Text style={[styles.sortBtnText, sortMode === 'date' && styles.sortBtnTextActive]}>{tx('Tarihe Göre')}</Text>
         </TouchableOpacity>
         <TouchableOpacity
           style={[styles.sortBtn, sortMode === 'added' && styles.sortBtnActive]}
           onPress={() => setSortMode('added')}
         >
           <Ionicons name="time-outline" size={13} color={sortMode === 'added' ? '#fff' : '#718096'} style={{ marginRight: s(4) }} />
-          <Text style={[styles.sortBtnText, sortMode === 'added' && styles.sortBtnTextActive]}>Eklenme Sırası</Text>
+          <Text style={[styles.sortBtnText, sortMode === 'added' && styles.sortBtnTextActive]}>{tx('Eklenme Sırası')}</Text>
         </TouchableOpacity>
       </View>
 
@@ -401,7 +403,7 @@ function TransactionsScreen({ navigation }) {
         <Ionicons name="search" size={18} color="#A0A3BD" style={{ marginRight: s(8) }} />
         <TextInput
           style={styles.searchInput}
-          placeholder="Mağaza veya kategori ara..."
+          placeholder={tx('Mağaza veya kategori ara...')}
           placeholderTextColor="#A0A3BD"
           value={searchQuery}
           onChangeText={setSearchQuery}
@@ -418,7 +420,7 @@ function TransactionsScreen({ navigation }) {
       {/* SONUÇ SAYISI */}
       {(searchQuery || isFilterActive) && (
         <Text style={styles.resultCount}>
-          {filteredData.length} sonuç bulundu
+          {filteredData.length}{' '}{tx('sonuç bulundu')}
         </Text>
       )}
 
@@ -436,7 +438,7 @@ function TransactionsScreen({ navigation }) {
         ListEmptyComponent={
           <View style={styles.emptyContainer}>
             <Ionicons name="receipt-outline" size={60} color="#E2E8F0" />
-            <Text style={styles.emptyText}>Bu kritere uygun işlem bulunamadı.</Text>
+            <Text style={styles.emptyText}>{tx('Bu kritere uygun işlem bulunamadı.')}</Text>
           </View>
         }
       />
@@ -461,9 +463,9 @@ function TransactionsScreen({ navigation }) {
                   </View>
                   <View style={{ flex: 1 }}>
                     <Text style={styles.detailMerchant} numberOfLines={1}>
-                      {detailItem.merchant_name || detailCatMeta.label}
+                      {detailItem.merchant_name || tx(detailCatMeta.label)}
                     </Text>
-                    <Text style={styles.detailCat}>{detailCatMeta.label}</Text>
+                    <Text style={styles.detailCat}>{tx(detailCatMeta.label)}</Text>
                   </View>
                   <TouchableOpacity onPress={closeDetail} style={styles.closeBtn}>
                     <Ionicons name="close" size={20} color="#718096" />
@@ -473,7 +475,7 @@ function TransactionsScreen({ navigation }) {
                 <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: vs(32) }}>
                   {/* TUTAR KARTI */}
                   <View style={[styles.amountCard, { backgroundColor: detailIsIncome ? '#2ECC71' : Colors.primary }]}>
-                    <Text style={styles.amountCardLabel}>{detailIsIncome ? 'Gelir' : 'Gider'}</Text>
+                    <Text style={styles.amountCardLabel}>{detailIsIncome ? tx('Gelir') : tx('Gider')}</Text>
                     <Text style={styles.amountCardValue}>
                       {detailIsIncome ? '+' : '-'}{currencySymbol}{formatTR(convertAmount(parseFloat(detailItem.total_amount)))}
                     </Text>
@@ -481,18 +483,18 @@ function TransactionsScreen({ navigation }) {
 
                   {/* DETAY SATIRLARI */}
                   <View style={styles.detailRows}>
-                    <DetailRow icon="calendar-outline" label="Tarih" value={formatDate(detailItem.receipt_date)} />
+                    <DetailRow icon="calendar-outline" label={tx('Tarih')} value={formatDate(detailItem.receipt_date)} />
                     <DetailRow
                       icon={detailIsIncome ? 'arrow-down-circle-outline' : 'arrow-up-circle-outline'}
-                      label="İşlem Tipi"
-                      value={detailIsIncome ? 'Gelir' : 'Gider'}
+                      label={tx('İşlem Tipi')}
+                      value={detailIsIncome ? tx('Gelir') : tx('Gider')}
                       valueColor={detailIsIncome ? '#2ECC71' : '#FF5A5F'}
                     />
-                    <DetailRow icon="grid-outline" label="Kategori" value={detailCatMeta.label} />
+                    <DetailRow icon="grid-outline" label={tx('Kategori')} value={tx(detailCatMeta.label)} />
                     {detailItem.is_anomaly && (
                       <DetailRow
                         icon="warning-outline"
-                        label="Anomali Uyarısı"
+                        label={tx('Anomali Uyarısı')}
                         value={`Anormal harcama (skor: ${detailItem.anomaly_score ? detailItem.anomaly_score.toFixed(2) : '-'})`}
                         valueColor="#FF9800"
                       />
@@ -502,7 +504,7 @@ function TransactionsScreen({ navigation }) {
                   {/* FİŞ FOTOĞRAFI */}
                   {detailImageUri && (
                     <View style={styles.photoSection}>
-                      <Text style={styles.photoSectionTitle}>FİŞ FOTOĞRAFI</Text>
+                      <Text style={styles.photoSectionTitle}>{tx('FİŞ FOTOĞRAFI')}</Text>
                       <TouchableOpacity
                         style={styles.photoThumb}
                         onPress={() => setShowPhotoViewer(true)}
@@ -517,7 +519,7 @@ function TransactionsScreen({ navigation }) {
                           <View style={styles.photoOverlayIcon}>
                             <Ionicons name="expand-outline" size={22} color="#fff" />
                           </View>
-                          <Text style={styles.photoOverlayText}>Büyütmek için dokun</Text>
+                          <Text style={styles.photoOverlayText}>{tx('Büyütmek için dokun')}</Text>
                         </View>
                       </TouchableOpacity>
 
@@ -537,7 +539,7 @@ function TransactionsScreen({ navigation }) {
                               <Ionicons name="close" size={24} color="#fff" />
                             </TouchableOpacity>
                             <Text style={styles.photoViewerTitle} numberOfLines={1}>
-                              {detailItem?.merchant_name || 'Fiş Fotoğrafı'}
+                              {detailItem?.merchant_name || tx('Fiş Fotoğrafı')}
                             </Text>
                             <View style={{ width: s(44) }} />
                           </SafeAreaView>
@@ -558,7 +560,7 @@ function TransactionsScreen({ navigation }) {
                             />
                           </ScrollView>
                           <SafeAreaView style={styles.photoViewerBottomBar}>
-                            <Text style={styles.photoViewerHint}>Yakınlaştırmak için iki parmakla sürükle</Text>
+                            <Text style={styles.photoViewerHint}>{tx('Yakınlaştırmak için iki parmakla sürükle')}</Text>
                           </SafeAreaView>
                         </View>
                       </Modal>
@@ -568,9 +570,9 @@ function TransactionsScreen({ navigation }) {
                   {/* ETİKETLER */}
                   <View style={styles.tagSection}>
                     <View style={styles.tagSectionHeader}>
-                      <Text style={styles.tagSectionTitle}>ETİKETLER</Text>
+                      <Text style={styles.tagSectionTitle}>{tx('ETİKETLER')}</Text>
                       <TouchableOpacity onPress={goToTags}>
-                        <Text style={styles.tagManageLink}>Yönet</Text>
+                        <Text style={styles.tagManageLink}>{tx('Yönet')}</Text>
                       </TouchableOpacity>
                     </View>
 
@@ -609,7 +611,7 @@ function TransactionsScreen({ navigation }) {
 
                     {userTags.length === 0 && (
                       <TouchableOpacity onPress={goToTags}>
-                        <Text style={styles.tagEmptyText}>Etiket oluşturmak için dokun →</Text>
+                        <Text style={styles.tagEmptyText}>{tx('Etiket oluşturmak için dokun →')}</Text>
                       </TouchableOpacity>
                     )}
                   </View>
@@ -617,7 +619,7 @@ function TransactionsScreen({ navigation }) {
                   {/* SİL BUTONU */}
                   <TouchableOpacity style={styles.deleteBtn} onPress={() => handleDelete(detailItem)}>
                     <Ionicons name="trash-outline" size={18} color="#FF5252" style={{ marginRight: s(8) }} />
-                    <Text style={styles.deleteBtnText}>İşlemi Sil</Text>
+                    <Text style={styles.deleteBtnText}>{tx('İşlemi Sil')}</Text>
                   </TouchableOpacity>
                 </ScrollView>
               </>
@@ -632,19 +634,19 @@ function TransactionsScreen({ navigation }) {
           <Pressable onPress={() => {}} style={styles.bottomSheet}>
             <View style={styles.dragHandle} />
             <View style={styles.sheetHeader}>
-              <Text style={styles.sheetTitle}>İşlemleri Filtrele</Text>
+              <Text style={styles.sheetTitle}>{tx('İşlemleri Filtrele')}</Text>
               <TouchableOpacity onPress={() => setShowFilterModal(false)}>
                 <Ionicons name="close-circle" size={28} color="#E2E8F0" />
               </TouchableOpacity>
             </View>
 
             <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: vs(20) }}>
-              <Text style={styles.filterSectionTitle}>İŞLEM TİPİ</Text>
+              <Text style={styles.filterSectionTitle}>{tx('İŞLEM TİPİ')}</Text>
               <View style={[styles.filterOptions, { marginBottom: vs(25) }]}>
                 {[
-                  { key: 'all', label: 'Tümü' },
-                  { key: 'expense', label: '↑ Gider' },
-                  { key: 'income', label: '↓ Gelir' },
+                  { key: 'all', label: tx('Tümü') },
+                  { key: 'expense', label: tx('↑ Gider') },
+                  { key: 'income', label: tx('↓ Gelir') },
                 ].map(opt => (
                   <TouchableOpacity
                     key={opt.key}
@@ -658,13 +660,13 @@ function TransactionsScreen({ navigation }) {
                 ))}
               </View>
 
-              <Text style={styles.filterSectionTitle}>TARİHE GÖRE</Text>
+              <Text style={styles.filterSectionTitle}>{tx('TARİHE GÖRE')}</Text>
               <View style={[styles.filterOptions, { marginBottom: vs(25) }]}>
                 {[
-                  { key: 'all', label: 'Tüm Zamanlar' },
-                  { key: 'last7days', label: 'Son 7 Gün' },
-                  { key: 'thisMonth', label: 'Bu Ay' },
-                  { key: 'lastMonth', label: 'Geçen Ay' },
+                  { key: 'all', label: tx('Tüm Zamanlar') },
+                  { key: 'last7days', label: tx('Son 7 Gün') },
+                  { key: 'thisMonth', label: tx('Bu Ay') },
+                  { key: 'lastMonth', label: tx('Geçen Ay') },
                 ].map(opt => (
                   <TouchableOpacity
                     key={opt.key}
@@ -680,13 +682,13 @@ function TransactionsScreen({ navigation }) {
 
               {userTags.length > 0 && (
                 <>
-                  <Text style={styles.filterSectionTitle}>ETİKETE GÖRE</Text>
+                  <Text style={styles.filterSectionTitle}>{tx('ETİKETE GÖRE')}</Text>
                   <View style={[styles.filterOptions, { marginBottom: vs(25) }]}>
                     <TouchableOpacity
                       style={[styles.filterChip, selectedTagFilter === null && styles.activeFilterChip]}
                       onPress={() => setSelectedTagFilter(null)}
                     >
-                      <Text style={[styles.filterChipText, selectedTagFilter === null && styles.activeFilterText]}>Tümü</Text>
+                      <Text style={[styles.filterChipText, selectedTagFilter === null && styles.activeFilterText]}>{tx('Tümü')}</Text>
                     </TouchableOpacity>
                     {userTags.map(tag => (
                       <TouchableOpacity
@@ -704,13 +706,13 @@ function TransactionsScreen({ navigation }) {
                 </>
               )}
 
-              <Text style={styles.filterSectionTitle}>KATEGORİYE GÖRE</Text>
+              <Text style={styles.filterSectionTitle}>{tx('KATEGORİYE GÖRE')}</Text>
               <View style={styles.filterOptions}>
                 <TouchableOpacity
                   style={[styles.filterChip, selectedFilterCat === 'all' && styles.activeFilterChip]}
                   onPress={() => setSelectedFilterCat('all')}
                 >
-                  <Text style={[styles.filterChipText, selectedFilterCat === 'all' && styles.activeFilterText]}>Tümü</Text>
+                  <Text style={[styles.filterChipText, selectedFilterCat === 'all' && styles.activeFilterText]}>{tx('Tümü')}</Text>
                 </TouchableOpacity>
                 {CATEGORIES.map(cat => (
                   <TouchableOpacity
@@ -718,7 +720,7 @@ function TransactionsScreen({ navigation }) {
                     style={[styles.filterChip, selectedFilterCat === cat.id && { backgroundColor: cat.color, borderColor: cat.color }]}
                     onPress={() => setSelectedFilterCat(cat.id)}
                   >
-                    <Text style={[styles.filterChipText, selectedFilterCat === cat.id && { color: '#fff' }]}>{cat.label}</Text>
+                    <Text style={[styles.filterChipText, selectedFilterCat === cat.id && { color: '#fff' }]}>{tx(cat.label)}</Text>
                   </TouchableOpacity>
                 ))}
               </View>
@@ -728,7 +730,7 @@ function TransactionsScreen({ navigation }) {
               {isFilterActive && (
                 <TouchableOpacity style={styles.resetBtnOutline} onPress={resetFilters}>
                   <Ionicons name="refresh" size={15} color={Colors.primary} style={{ marginRight: s(5) }} />
-                  <Text style={styles.resetBtnOutlineText}>Sıfırla</Text>
+                  <Text style={styles.resetBtnOutlineText}>{tx('Sıfırla')}</Text>
                 </TouchableOpacity>
               )}
               <TouchableOpacity
@@ -736,7 +738,7 @@ function TransactionsScreen({ navigation }) {
                 onPress={() => setShowFilterModal(false)}
               >
                 <Ionicons name="checkmark" size={16} color="#fff" style={{ marginRight: s(6) }} />
-                <Text style={styles.applyBtnText}>Sonuçları Göster</Text>
+                <Text style={styles.applyBtnText}>{tx('Sonuçları Göster')}</Text>
               </TouchableOpacity>
             </View>
           </Pressable>

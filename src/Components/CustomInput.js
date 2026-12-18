@@ -1,4 +1,5 @@
-import { View, TextInput, StyleSheet, TouchableOpacity } from 'react-native';
+import { useRef } from 'react';
+import { Pressable, TextInput, StyleSheet, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import Colors from '../Constants/Colors';
 
@@ -38,8 +39,15 @@ function CustomInput({
       }
     : {};
 
+  const inputRef = useRef(null);
+
   return (
-    <View style={styles.inputWrapper}>
+    // Yazı alanı kutunun içinde ince bir şerit; boşluğa ya da ikona dokunmak da onu seçsin.
+    <Pressable
+      style={styles.inputWrapper}
+      onPress={() => inputRef.current?.focus()}
+      accessible={false}
+    >
       <Ionicons
         name={icon}
         size={20}
@@ -48,6 +56,7 @@ function CustomInput({
       />
 
       <TextInput
+        ref={inputRef}
         style={styles.input}
         placeholder={placeholder}
         placeholderTextColor={Colors.placeholder}
@@ -65,7 +74,7 @@ function CustomInput({
           />
         </TouchableOpacity>
       )}
-    </View>
+    </Pressable>
   );
 }
 

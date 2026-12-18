@@ -5,6 +5,7 @@ from fastapi.security import OAuth2PasswordBearer
 from jose import jwt, JWTError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
+from app.services.money import BASE, Money, money_for
 from app.core.config import settings
 from app.db.session import AsyncSessionLocal
 from app.models.user import User
@@ -84,3 +85,28 @@ async def get_current_user_or_token(
     if token_query:
         return await _decode_token(token_query, db)
     raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Oturum açılmamış.")
+
+
+async def get_money(request: Request, current_user: User = Depends(get_current_user)) -> Money:
+    """
+    Tutarların hangi para biriminde döneceği. Yeni uygulama sürümü `mc=1` gönderir ve
+    kullanıcının birimini alır; eski sürümler TL alır (çeviriyi kendileri yapıyor).
+    """
+    aware = request.query_params.get("mc") == "1"
+    return await money_for(current_user.currency_preference if aware else BASE)
+
+
+async def get_ai_allowed(request: Request, current_user: User = Depends(get_current_user)) -> bool:
+    """
+    Kullanıcının verisi yapay zekâ hizmetlerine gönderilebilir mi?
+    İzin verilmediyse hayır. Henüz sorulmadıysa yalnızca izin ekranı olmayan eski
+    sürümler için evet (yeni sürüm `mc=1` gönderir ve önce izin ister).
+    """
+    if current_user.ai_consent is None:
+        return request.query_params.get("mc") != "1"
+    return current_user.ai_consent
+
+
+async def require_ai(allowed: bool = Depends(get_ai_allowed)) -> None:
+    if not allowed:
+        raise HTTPException(status_code=403, detail="ai_consent_required")

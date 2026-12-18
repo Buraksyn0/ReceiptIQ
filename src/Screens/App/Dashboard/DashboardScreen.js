@@ -19,8 +19,10 @@ import { useCurrency } from '../../../Context/CurrencyContext';
 import { useDateFormat } from '../../../Context/DateFormatContext';
 import { formatTR, formatShortTR } from '../../../Constants/Formatters';
 import { useTabBarPadding } from '../../../Constants/TabBar';
+import { tx, useTx } from '../../../i18n';
 
 function DashboardScreen({ navigation }) {
+  const tx = useTx();
   // 1. STATE & CONTEXT
   const { userToken, user } = useContext(AuthContext);
   const { isDarkMode, colors } = useTheme();
@@ -47,7 +49,7 @@ function DashboardScreen({ navigation }) {
     return t.greetingEvening;
   }, [t]);
 
-  const firstName = (user?.full_name || '').split(' ')[0] || 'Kullanıcı';
+  const firstName = (user?.full_name || '').split(' ')[0] || tx('Kullanıcı');
 
   // 2. LIFECYCLE (Ekran yüklendiğinde çalışır)
   useFocusEffect(
@@ -174,12 +176,12 @@ function DashboardScreen({ navigation }) {
   // 3b. DIŞA AKTAR
   const handleExport = () => {
     Alert.alert(
-      t.export || 'Dışa Aktar',
-      'Format seçin:',
+      t.export || tx('Dışa Aktar'),
+      tx('Format seçin:'),
       [
-        { text: 'CSV (Excel)', onPress: () => doExport('csv') },
-        { text: 'PDF Raporu', onPress: () => doExport('pdf') },
-        { text: 'İptal', style: 'cancel' },
+        { text: tx('CSV (Excel)'), onPress: () => doExport('csv') },
+        { text: tx('PDF Raporu'), onPress: () => doExport('pdf') },
+        { text: tx('İptal'), style: 'cancel' },
       ]
     );
   };
@@ -198,16 +200,16 @@ function DashboardScreen({ navigation }) {
         { headers: { Authorization: `Bearer ${userToken}` } }
       );
 
-      if (downloadResult.status !== 200) throw new Error('Export başarısız');
+      if (downloadResult.status !== 200) throw new Error(tx('Export başarısız'));
 
       const canShare = await Sharing.isAvailableAsync();
       if (canShare) {
-        await Sharing.shareAsync(downloadResult.uri, { mimeType, dialogTitle: 'Fişleri Dışa Aktar' });
+        await Sharing.shareAsync(downloadResult.uri, { mimeType, dialogTitle: tx('Fişleri Dışa Aktar') });
       } else {
-        Alert.alert('Hazır', 'Dosya kaydedildi.');
+        Alert.alert(tx('Hazır'), tx('Dosya kaydedildi.'));
       }
     } catch (error) {
-      Alert.alert('Hata', 'Dışa aktarma sırasında bir sorun oluştu.');
+      Alert.alert(tx('Hata'), tx('Dışa aktarma sırasında bir sorun oluştu.'));
       console.error('Export hatası:', error);
     }
   };
@@ -346,8 +348,8 @@ function DashboardScreen({ navigation }) {
          <ActionButton icon="add-circle-outline" label={t.addReceipt} onPress={() => navigation.navigate('AddReceipt')} styles={styles} />
          <ActionButton icon="pie-chart-outline" label={t.reports} onPress={() => navigation.navigate('Reports')} styles={styles} />
          <ActionButton icon="wallet-outline" label={t.budget} onPress={() => navigation.navigate('Budget')} styles={styles} />
-         <ActionButton icon="repeat-outline" label={t.recurring || 'Tekrar'} onPress={() => navigation.navigate('Recurring')} styles={styles} />
-         <ActionButton icon="trophy-outline" label={t.savingsGoal || 'Hedef'} onPress={() => navigation.navigate('SavingsGoal')} styles={styles} />
+         <ActionButton icon="repeat-outline" label={t.recurring || tx('Tekrar')} onPress={() => navigation.navigate('Recurring')} styles={styles} />
+         <ActionButton icon="trophy-outline" label={t.savingsGoal || tx('Hedef')} onPress={() => navigation.navigate('SavingsGoal')} styles={styles} />
          <ActionButton icon="download-outline" label={t.export} onPress={handleExport} styles={styles} />
       </ScrollView>
 
@@ -410,7 +412,8 @@ function ForecastCard({ forecast, colors, t, currencySymbol, convertAmount }) {
       elevation: 2,
     }}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-        <View>
+        {/* Uzun dillerde (Almanca, Rusça) yazı alt satıra geçsin, etiket kartın dışına taşmasın */}
+        <View style={{ flex: 1, marginRight: s(8) }}>
           <Text style={{ fontSize: ms(12), color: colors.textSecondary, marginBottom: vs(4) }}>{t.forecastTitle}</Text>
           <Text style={{ fontSize: ms(22), fontWeight: '700', color: colors.textMain }}>
             {forecast_amount != null ? `${currencySymbol}${formatTR(convertAmount(forecast_amount))}` : t.forecastInsufficient}
@@ -437,6 +440,7 @@ function ForecastCard({ forecast, colors, t, currencySymbol, convertAmount }) {
 }
 
 function SavingsGoalCard({ progress, colors, currencySymbol, convertAmount, onPress }) {
+  const tx = useTx();
   const { goal, saved_amount, progress_percent } = progress;
   const target = parseFloat(goal.target_amount);
 
@@ -459,7 +463,7 @@ function SavingsGoalCard({ progress, colors, currencySymbol, convertAmount, onPr
           <Ionicons name="trophy-outline" size={s(20)} color={Colors.primary} />
         </View>
         <View style={{ flex: 1 }}>
-          <Text style={{ fontSize: ms(13), color: colors.textSecondary }}>Tasarruf Hedefi</Text>
+          <Text style={{ fontSize: ms(13), color: colors.textSecondary }}>{tx('Tasarruf Hedefi')}</Text>
           <Text style={{ fontSize: ms(15), fontWeight: '700', color: colors.textMain }}>{goal.title}</Text>
         </View>
         <Text style={{ fontSize: ms(16), fontWeight: '700', color: Colors.primary }}>%{progress_percent}</Text>
@@ -471,10 +475,10 @@ function SavingsGoalCard({ progress, colors, currencySymbol, convertAmount, onPr
 
       <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
         <Text style={{ fontSize: ms(12), color: colors.textSecondary }}>
-          {currencySymbol}{formatShortTR(convertAmount(saved_amount))} biriktirilen
+          {currencySymbol}{formatShortTR(convertAmount(saved_amount))}{' '}{tx('biriktirilen')}
         </Text>
         <Text style={{ fontSize: ms(12), color: colors.textSecondary }}>
-          Hedef: {currencySymbol}{formatShortTR(convertAmount(target))}
+          {tx('Hedef:')}{' '}{currencySymbol}{formatShortTR(convertAmount(target))}
         </Text>
       </View>
     </TouchableOpacity>
@@ -482,6 +486,7 @@ function SavingsGoalCard({ progress, colors, currencySymbol, convertAmount, onPr
 }
 
 function WeeklySummaryCard({ data, colors, currencySymbol, convertAmount, onPress }) {
+  const tx = useTx();
   const { this_week, last_week, change_percent } = data;
   const isUp = change_percent > 0;
   const isDown = change_percent < 0;
@@ -489,7 +494,7 @@ function WeeklySummaryCard({ data, colors, currencySymbol, convertAmount, onPres
   const changeIcon = isUp ? 'trending-up' : isDown ? 'trending-down' : 'remove';
 
   const shortMonth = (m) => {
-    const months = ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'];
+    const months = ['Oca', tx('Şub'), 'Mar', 'Nis', 'May', 'Haz', 'Tem', tx('Ağu'), 'Eyl', 'Eki', 'Kas', tx('Ara')];
     return months[m];
   };
 
@@ -520,7 +525,7 @@ function WeeklySummaryCard({ data, colors, currencySymbol, convertAmount, onPres
           <Ionicons name="bar-chart-outline" size={s(20)} color={Colors.primary} />
         </View>
         <View style={{ flex: 1 }}>
-          <Text style={{ fontSize: ms(13), color: colors.textSecondary }}>Haftalık Özet</Text>
+          <Text style={{ fontSize: ms(13), color: colors.textSecondary }}>{tx('Haftalık Özet')}</Text>
           <Text style={{ fontSize: ms(12), color: colors.textSecondary, marginTop: vs(1) }}>
             {fmtDate(this_week.start_date)} – {fmtDate(this_week.end_date)}
           </Text>
@@ -531,7 +536,7 @@ function WeeklySummaryCard({ data, colors, currencySymbol, convertAmount, onPres
       {/* Bu hafta vs geçen hafta */}
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
         <View>
-          <Text style={{ fontSize: ms(11), color: colors.textSecondary, marginBottom: vs(2) }}>Bu Hafta</Text>
+          <Text style={{ fontSize: ms(11), color: colors.textSecondary, marginBottom: vs(2) }}>{tx('Bu Hafta')}</Text>
           <Text style={{ fontSize: ms(20), fontWeight: '800', color: colors.textMain }}>
             {currencySymbol}{formatShortTR(convertAmount(this_week.total))}
           </Text>
@@ -552,7 +557,7 @@ function WeeklySummaryCard({ data, colors, currencySymbol, convertAmount, onPres
         )}
 
         <View style={{ alignItems: 'flex-end' }}>
-          <Text style={{ fontSize: ms(11), color: colors.textSecondary, marginBottom: vs(2) }}>Geçen Hafta</Text>
+          <Text style={{ fontSize: ms(11), color: colors.textSecondary, marginBottom: vs(2) }}>{tx('Geçen Hafta')}</Text>
           <Text style={{ fontSize: ms(15), fontWeight: '600', color: colors.textSecondary }}>
             {currencySymbol}{formatShortTR(convertAmount(last_week.total))}
           </Text>
@@ -601,12 +606,12 @@ function FinancialScoreCard({ data, colors, onPress }) {
         <View style={{ flex: 1 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
             <Text style={{ fontSize: ms(14), fontWeight: '700', color: colors.textMain }}>
-              Finansal Skor
+              {tx('Finansal Skor')}
             </Text>
             <Ionicons name="chevron-forward" size={18} color={colors.placeholder} />
           </View>
           <Text style={{ fontSize: ms(12), color: colors.textSecondary, marginTop: vs(2), marginBottom: vs(8) }}>
-            {data.grade_label} · {data.total_score}/100 puan
+            {data.grade_label} · {data.total_score}{tx('/100 puan')}
           </Text>
           {/* Mini progress bar */}
           <View style={{ height: vs(5), backgroundColor: colors.border, borderRadius: s(3) }}>

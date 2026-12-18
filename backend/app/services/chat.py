@@ -17,8 +17,10 @@ from datetime import datetime, timezone
 
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, func
+from app.services.money import Money, money_for_user
 from app.core.formatting import tr_number
 from app.services.savings import net_saved, receipts_since_goal
+from app.models.user import User
 
 log = logging.getLogger(__name__)
 
@@ -88,6 +90,7 @@ async def _build_analytics_context(db: AsyncSession, user_id: uuid.UUID) -> str:
     DB'den kullanıcının harcama özetini çeker.
     Bu ay, geçen ay ve kategori bazında toplamları döner.
     """
+    money = await money_for_user(db, user_id)
     from app.models.receipt import Receipt
 
     now = datetime.now(timezone.utc)
@@ -103,7 +106,7 @@ async def _build_analytics_context(db: AsyncSession, user_id: uuid.UUID) -> str:
     this_month_result = await db.execute(
         select(
             Receipt.receipt_type,
-            func.sum(Receipt.total_amount).label("total"),
+            func.sum(money.expr(Receipt.total_amount, Receipt)).label("total"),
         )
         .where(
             Receipt.user_id == user_id,
@@ -120,7 +123,7 @@ async def _build_analytics_context(db: AsyncSession, user_id: uuid.UUID) -> str:
     cat_result = await db.execute(
         select(
             Receipt.category,
-            func.sum(Receipt.total_amount).label("total"),
+            func.sum(money.expr(Receipt.total_amount, Receipt)).label("total"),
         )
         .where(
             Receipt.user_id == user_id,
@@ -128,13 +131,13 @@ async def _build_analytics_context(db: AsyncSession, user_id: uuid.UUID) -> str:
             Receipt.receipt_type == "expense",
         )
         .group_by(Receipt.category)
-        .order_by(func.sum(Receipt.total_amount).desc())
+        .order_by(func.sum(money.expr(Receipt.total_amount, Receipt)).desc())
     )
     cat_rows = cat_result.all()
 
     # --- Geçen ay özeti ---
     last_month_result = await db.execute(
-        select(func.sum(Receipt.total_amount))
+        select(func.sum(money.expr(Receipt.total_amount, Receipt)))
         .where(
             Receipt.user_id == user_id,
             Receipt.receipt_date >= last_month_start,
@@ -158,22 +161,22 @@ async def _build_analytics_context(db: AsyncSession, user_id: uuid.UUID) -> str:
 
     month_name = now.strftime("%B %Y")
     lines.append(f"📅 Bu ay ({month_name}):")
-    lines.append(f"  • Toplam gider: ₺{tr_number(this_expense)}")
-    lines.append(f"  • Toplam gelir: ₺{tr_number(this_income)}")
-    lines.append(f"  • Net bakiye: ₺{tr_number(this_income - this_expense)}")
+    lines.append(f"  • Toplam gider: {money.text(this_expense)}")
+    lines.append(f"  • Toplam gelir: {money.text(this_income)}")
+    lines.append(f"  • Net bakiye: {money.text(this_income - this_expense)}")
 
     if last_month_expense > 0:
         diff = this_expense - last_month_expense
         sign = "+" if diff >= 0 else ""
-        lines.append(f"\n📊 Geçen aya göre gider farkı: {sign}₺{tr_number(diff)}")
+        lines.append(f"\n📊 Geçen aya göre gider farkı: {sign}{money.text(diff)}")
 
     if cat_rows:
         lines.append(f"\n🏷️ Bu ay kategori bazında giderler:")
         for row in cat_rows:
             label = _label(row.category or "other")
-            lines.append(f"  • {label}: ₺{tr_number(float(row.total))}")
+            lines.append(f"  • {label}: {money.text(float(row.total))}")
         top_cat = _label(cat_rows[0].category or "other")
-        lines.append(f"\n🔝 En fazla harcanan kategori: {top_cat} (₺{tr_number(float(cat_rows[0].total))})")
+        lines.append(f"\n🔝 En fazla harcanan kategori: {top_cat} ({money.text(float(cat_rows[0].total))})")
 
     if recent:
         lines.append(f"\n🧾 Son işlemler:")
@@ -181,12 +184,18 @@ async def _build_analytics_context(db: AsyncSession, user_id: uuid.UUID) -> str:
             date_str = r.receipt_date.strftime("%d.%m.%Y") if r.receipt_date else "?"
             label = _label(r.category or "other")
             tip = "Gelir" if r.receipt_type == "income" else "Gider"
-            lines.append(f"  • {date_str} | {r.merchant_name or 'Bilinmiyor'} | {label} | ₺{tr_number(float(r.total_amount or 0))} ({tip})")
+            lines.append(f"  • {date_str} | {r.merchant_name or 'Bilinmiyor'} | {label} | {money.text(money.of(r))} ({tip})")
 
     return "\n".join(lines)
 
 
-def _format_rag_context(receipts: list[dict]) -> str:
+def _payload_amount(payload: dict, money: Money) -> str:
+    value = money.convert(payload.get("amount"), payload.get("currency"), payload.get("fx_rate", 1))
+    return money.text(value)
+
+
+def _format_rag_context(receipts: list[dict], money: Money | None = None) -> str:
+    money = money or Money("TRY", {"TRY": 1.0})
     """RAG'dan gelen bireysel fişleri formatla."""
     if not receipts:
         return ""
@@ -196,7 +205,7 @@ def _format_rag_context(receipts: list[dict]) -> str:
         if r.get("category"):
             lines.append(f"   Kategori: {_label(r['category'])}")
         if r.get("amount"):
-            lines.append(f"   Tutar: ₺{tr_number(r['amount'])}")
+            lines.append(f"   Tutar: {_payload_amount(r, money)}")
         if r.get("date"):
             lines.append(f"   Tarih: {r['date']}")
         if r.get("text"):
@@ -205,7 +214,8 @@ def _format_rag_context(receipts: list[dict]) -> str:
     return "\n".join(lines)
 
 
-def _build_sources_text(relevant: list[dict]) -> str:
+def _build_sources_text(relevant: list[dict], money: Money | None = None) -> str:
+    money = money or Money("TRY", {"TRY": 1.0})
     """RAG'dan dönen fişleri kaynak satırlarına dönüştür."""
     if not relevant:
         return ""
@@ -228,9 +238,28 @@ def _build_sources_text(relevant: list[dict]) -> str:
         merchant = r.get("merchant_name") or "Bilinmiyor"
         date_str = fmt_date(r.get("date") or "") if r.get("date") else "?"
         amount = r.get("amount")
-        amount_str = f" · ₺{tr_number(amount)}" if amount else ""
+        amount_str = f" · {_payload_amount(r, money)}" if amount else ""
         lines.append(f"{merchant} ({date_str}{amount_str})")
     return "\n".join(lines)
+
+
+_LANGUAGE_NAMES = {"en": "İngilizce (English)", "de": "Almanca (Deutsch)", "fr": "Fransızca (Français)", "ru": "Rusça (Русский)"}
+
+
+async def _language_rule(db: AsyncSession, user_id: uuid.UUID) -> str:
+    """Uygulama dili Türkçe değilse asistana o dilde yazmasını söyleyen ek kural."""
+    user = await db.get(User, user_id)
+    name = _LANGUAGE_NAMES.get(getattr(user, "language_preference", None))
+    money = await money_for_user(db, user_id)
+    rule = ""
+    if money.currency != "TRY":
+        rule = f"\n\nÖNEMLİ: Kullanıcının para birimi {money.currency}. Tutarlar bu birimde verildi; ₺ yerine {money.symbol.strip()} kullan."
+    if not name:
+        return rule
+    return rule + (
+        f"\n\nÖNEMLİ: Kullanıcının uygulama dili {name}. Yukarıdaki Türkçe yazma kuralları yerine "
+        f"tüm yanıtını bu dilde ver; kategori adlarını ve tarihleri de bu dile çevir."
+    )
 
 
 async def generate_opening_insight(db: AsyncSession, user_id: uuid.UUID) -> str:
@@ -259,7 +288,7 @@ async def generate_opening_insight(db: AsyncSession, user_id: uuid.UUID) -> str:
         response = await client.chat.completions.create(
             model="gpt-4o",
             messages=[
-                {"role": "system", "content": OPENING_INSIGHT_PROMPT + f"\n\n{analytics_context}"},
+                {"role": "system", "content": OPENING_INSIGHT_PROMPT + f"\n\n{analytics_context}" + await _language_rule(db, user_id)},
                 {"role": "user", "content": "Açılış mesajını yaz."},
             ],
             temperature=0.5,
@@ -295,7 +324,7 @@ async def chat_with_receipts(
         query_vector = embed_text(question)
         if query_vector is not None:
             relevant_receipts = search_receipts(user_id=user_id, query_vector=query_vector, limit=4)
-            rag_context = _format_rag_context(relevant_receipts)
+            rag_context = _format_rag_context(relevant_receipts, await money_for_user(db, user_id))
     except Exception as e:
         log.warning("RAG arama başarısız (devam ediliyor): %s", e)
 
@@ -310,7 +339,7 @@ async def chat_with_receipts(
 
         # Sistem mesajı + bağlam
         messages = [
-            {"role": "system", "content": SYSTEM_PROMPT + f"\n\n{full_context}"},
+            {"role": "system", "content": SYSTEM_PROMPT + f"\n\n{full_context}" + await _language_rule(db, user_id)},
         ]
         # Önceki konuşma geçmişi (son 10 mesaj)
         if history:
@@ -328,7 +357,7 @@ async def chat_with_receipts(
 
         # 4. Kaynak fişleri yanıta ekle
         if relevant_receipts:
-            sources_text = _build_sources_text(relevant_receipts)
+            sources_text = _build_sources_text(relevant_receipts, await money_for_user(db, user_id))
             answer = f"{answer}\n{sources_text}"
 
         return answer
@@ -358,6 +387,7 @@ Kurallar:
 
 async def _build_savings_context(db: AsyncSession, user_id: uuid.UUID) -> str:
     """Kullanıcının aktif tasarruf hedefi ve ilerleme bağlamını oluşturur."""
+    money = await money_for_user(db, user_id)
     from datetime import datetime, timezone
     from collections import defaultdict
     from app.models.savings_goal import SavingsGoal
@@ -383,10 +413,10 @@ async def _build_savings_context(db: AsyncSession, user_id: uuid.UUID) -> str:
     )
     receipts = receipts_result.scalars().all()
 
-    income = sum(float(r.total_amount) for r in receipts if r.receipt_type == "income")
-    expense = sum(float(r.total_amount) for r in receipts if r.receipt_type == "expense")
+    income = sum(money.of(r) for r in receipts if r.receipt_type == "income")
+    expense = sum(money.of(r) for r in receipts if r.receipt_type == "expense")
     saved = max(income - expense, 0)
-    target = float(goal.target_amount)
+    target = money.of(goal, "target_amount")
     progress = min(round((saved / target) * 100, 1), 100) if target > 0 else 0
     remaining = max(target - saved, 0)
 
@@ -396,23 +426,22 @@ async def _build_savings_context(db: AsyncSession, user_id: uuid.UUID) -> str:
         if r.receipt_date:
             key = r.receipt_date.strftime("%Y-%m")
             if r.receipt_type == "income":
-                monthly_map[key]["income"] += float(r.total_amount)
+                monthly_map[key]["income"] += money.of(r)
             else:
-                monthly_map[key]["expense"] += float(r.total_amount)
+                monthly_map[key]["expense"] += money.of(r)
 
     monthly_nets = [v["income"] - v["expense"] for v in monthly_map.values()]
-    positive = [n for n in monthly_nets if n > 0]
-    avg_monthly = round(sum(positive) / len(positive), 2) if positive else 0
+    avg_monthly = round(sum(monthly_nets) / len(monthly_nets), 2) if monthly_nets else 0
 
     estimated = round(remaining / avg_monthly, 1) if avg_monthly > 0 and remaining > 0 else None
 
     lines = ["=== TASARRUF HEDEFİ DURUMU ===\n"]
     lines.append(f"Hedef adı: {goal.title}")
-    lines.append(f"Hedef tutar: ₺{tr_number(target)}")
-    lines.append(f"Biriktirilen: ₺{tr_number(saved)}")
-    lines.append(f"Kalan: ₺{tr_number(remaining)}")
+    lines.append(f"Hedef tutar: {money.text(target)}")
+    lines.append(f"Biriktirilen: {money.text(saved)}")
+    lines.append(f"Kalan: {money.text(remaining)}")
     lines.append(f"İlerleme: %{progress}")
-    lines.append(f"Aylık ortalama tasarruf: ₺{tr_number(avg_monthly)}" if avg_monthly > 0 else "Henüz yeterli aylık veri yok.")
+    lines.append(f"Aylık ortalama tasarruf: {money.text(avg_monthly)}" if avg_monthly > 0 else "Henüz yeterli aylık veri yok.")
     if estimated is not None:
         lines.append(f"Bu hızla tahmini hedefe ulaşma süresi: {estimated} ay")
     if goal.deadline:
@@ -421,10 +450,10 @@ async def _build_savings_context(db: AsyncSession, user_id: uuid.UUID) -> str:
         months_left = max(days_left / 30, 0.1)
         req = round(remaining / months_left, 2) if remaining > 0 else 0
         lines.append(f"Son tarih: {goal.deadline.strftime('%d.%m.%Y')} ({max(days_left, 0)} gün kaldı)")
-        lines.append(f"Hedefe ulaşmak için gereken aylık tasarruf: ₺{tr_number(req)}")
+        lines.append(f"Hedefe ulaşmak için gereken aylık tasarruf: {money.text(req)}")
     lines.append(f"\nGenel finans özeti:")
-    lines.append(f"  • Hedef başlangıcından bu yana toplam gelir: ₺{tr_number(income)}")
-    lines.append(f"  • Hedef başlangıcından bu yana toplam gider: ₺{tr_number(expense)}")
+    lines.append(f"  • Hedef başlangıcından bu yana toplam gelir: {money.text(income)}")
+    lines.append(f"  • Hedef başlangıcından bu yana toplam gider: {money.text(expense)}")
 
     return "\n".join(lines)
 
@@ -450,6 +479,7 @@ Kurallar:
 
 async def _build_financial_score_context(db: AsyncSession, user_id: uuid.UUID) -> str:
     """Finansal skor hesaplayıp bağlam metni oluşturur."""
+    money = await money_for_user(db, user_id)
     from datetime import timedelta
     from app.models.receipt import Receipt
     from app.models.budget import Budget
@@ -468,8 +498,8 @@ async def _build_financial_score_context(db: AsyncSession, user_id: uuid.UUID) -
     recent = res.scalars().all()
 
     total_receipts = len(recent)
-    income_30 = sum(float(r.total_amount or 0) for r in recent if r.receipt_type == "income")
-    expense_30 = sum(float(r.total_amount or 0) for r in recent if r.receipt_type == "expense")
+    income_30 = sum(money.of(r) for r in recent if r.receipt_type == "income")
+    expense_30 = sum(money.of(r) for r in recent if r.receipt_type == "expense")
     anomaly_count = sum(1 for r in recent if r.is_anomaly)
 
     # Bütçeler
@@ -483,7 +513,7 @@ async def _build_financial_score_context(db: AsyncSession, user_id: uuid.UUID) -
     budget_lines = []
     for b in budgets:
         spent_res = await db.execute(
-            select(sqlfunc.coalesce(sqlfunc.sum(Receipt.total_amount), 0)).where(
+            select(sqlfunc.coalesce(sqlfunc.sum(money.expr(Receipt.total_amount, Receipt)), 0)).where(
                 Receipt.user_id == user_id,
                 Receipt.category == b.category,
                 Receipt.receipt_type == "expense",
@@ -492,10 +522,11 @@ async def _build_financial_score_context(db: AsyncSession, user_id: uuid.UUID) -
             )
         )
         spent = float(spent_res.scalar() or 0)
-        pct = round(spent / b.limit_amount * 100) if b.limit_amount > 0 else 0
+        limit = money.of(b, "limit_amount")
+        pct = round(spent / limit * 100) if limit > 0 else 0
         status = "✅" if pct <= 85 else "⚠️" if pct <= 100 else "❌ AŞILDI"
         budget_lines.append(
-            f"  • {b.category}: ₺{tr_number(spent)} / ₺{tr_number(b.limit_amount)} limit (%{pct}) {status}"
+            f"  • {b.category}: {money.text(spent)} / {money.text(limit)} limit (%{pct}) {status}"
         )
 
     # Tasarruf hedefi
@@ -509,17 +540,17 @@ async def _build_financial_score_context(db: AsyncSession, user_id: uuid.UUID) -
 
     all_res = await db.execute(select(Receipt).where(Receipt.user_id == user_id))
     all_receipts = all_res.scalars().all()
-    total_income_all = sum(float(r.total_amount or 0) for r in all_receipts if r.receipt_type == "income")
-    total_expense_all = sum(float(r.total_amount or 0) for r in all_receipts if r.receipt_type == "expense")
+    total_income_all = sum(money.of(r) for r in all_receipts if r.receipt_type == "income")
+    total_expense_all = sum(money.of(r) for r in all_receipts if r.receipt_type == "expense")
     # Biriktirilen tutar: hedef ekranıyla aynı kural (hedef oluşturulduğundan bu yana)
-    saved_amount = net_saved(await receipts_since_goal(db, user_id, goal)) if goal else 0
+    saved_amount = net_saved(await receipts_since_goal(db, user_id, goal), money) if goal else 0
 
     lines = ["=== FİNANSAL SAĞLIK BAĞLAMI ===\n"]
 
     lines.append("📊 Son 30 Günlük Özet:")
     lines.append(f"  • Toplam fiş sayısı: {total_receipts}")
-    lines.append(f"  • Gelir: ₺{tr_number(income_30)}")
-    lines.append(f"  • Gider: ₺{tr_number(expense_30)}")
+    lines.append(f"  • Gelir: {money.text(income_30)}")
+    lines.append(f"  • Gider: {money.text(expense_30)}")
     if expense_30 > 0:
         ratio = round(income_30 / expense_30 * 100)
         lines.append(f"  • Gelir/Gider oranı: %{ratio}")
@@ -532,16 +563,16 @@ async def _build_financial_score_context(db: AsyncSession, user_id: uuid.UUID) -
         lines.append("\n💰 Tanımlı bütçe yok.")
 
     if goal:
-        target = float(goal.target_amount)
+        target = money.of(goal, "target_amount")
         progress = min(round(saved_amount / target * 100, 1), 100) if target > 0 else 0
         remaining = max(target - saved_amount, 0)
         lines.append(f"\n🏆 Tasarruf Hedefi: {goal.title}")
-        lines.append(f"  • Hedef: ₺{tr_number(target)} | Biriktirilen: ₺{tr_number(saved_amount)}")
-        lines.append(f"  • İlerleme: %{progress} | Kalan: ₺{tr_number(remaining)}")
+        lines.append(f"  • Hedef: {money.text(target)} | Biriktirilen: {money.text(saved_amount)}")
+        lines.append(f"  • İlerleme: %{progress} | Kalan: {money.text(remaining)}")
     else:
         lines.append("\n🏆 Aktif tasarruf hedefi yok.")
 
-    lines.append(f"\n💳 Tüm zamanlar: Toplam gelir ₺{tr_number(total_income_all)}, Toplam gider ₺{tr_number(total_expense_all)}")
+    lines.append(f"\n💳 Tüm zamanlar: Toplam gelir {money.text(total_income_all)}, Toplam gider {money.text(total_expense_all)}")
 
     return "\n".join(lines)
 
@@ -566,7 +597,7 @@ async def chat_with_financial_score(
         client = AsyncOpenAI(api_key=settings.OPENAI_API_KEY)
 
         messages = [
-            {"role": "system", "content": FINANCIAL_SCORE_SYSTEM_PROMPT + f"\n\n{full_context}"},
+            {"role": "system", "content": FINANCIAL_SCORE_SYSTEM_PROMPT + f"\n\n{full_context}" + await _language_rule(db, user_id)},
         ]
         if history:
             messages.extend(history[-10:])
@@ -605,7 +636,7 @@ async def chat_with_savings_goal(
         client = AsyncOpenAI(api_key=settings.OPENAI_API_KEY)
 
         messages = [
-            {"role": "system", "content": SAVINGS_SYSTEM_PROMPT + f"\n\n{full_context}"},
+            {"role": "system", "content": SAVINGS_SYSTEM_PROMPT + f"\n\n{full_context}" + await _language_rule(db, user_id)},
         ]
         if history:
             messages.extend(history[-10:])

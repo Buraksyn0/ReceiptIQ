@@ -1,6 +1,7 @@
 import logging
 import secrets
 import string
+from typing import Literal
 from datetime import timedelta, datetime, timezone
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Request, status
@@ -65,6 +66,8 @@ class AppleLoginRequest(BaseModel):
     full_name: str | None = None
     # Tek kullanımlık yetki kodu: hesap silinirken Apple erişimini iptal edebilmek için
     authorization_code: str | None = None
+    # Yalnızca yeni hesap açılırken kullanılır
+    language_preference: Literal["tr", "en", "de", "fr", "ru"] = "tr"
 
 
 @router.post("/apple", response_model=Token)
@@ -129,6 +132,7 @@ async def apple_login(
                 full_name=(body.full_name or "").strip() or None,
                 apple_sub=apple_sub,
                 email_verified=email_verified,
+                language_preference=body.language_preference,
             )
             db.add(user)
 
@@ -190,7 +194,7 @@ async def forgot_password(
     await db.commit()
 
     # E-postayı gönder (Resend yoksa/başarısızsa log'a düşer, istek yine de başarılı döner)
-    sent = await send_password_reset_email(email, otp)
+    sent = await send_password_reset_email(email, otp, user.language_preference)
     if not sent and settings.ENVIRONMENT != "production":
         # Lokal geliştirmede Resend yoksa kodu log'dan okuyabilmek için
         log.info("DEV şifre sıfırlama kodu (%s): %s", email, otp)
@@ -273,7 +277,7 @@ async def _has_fresh_code(db: AsyncSession, email: str) -> bool:
     ).total_seconds() < VERIFICATION_RESEND_COOLDOWN_SECONDS
 
 
-async def _issue_verification_code(db: AsyncSession, email: str) -> None:
+async def _issue_verification_code(db: AsyncSession, email: str, lang: str = "tr") -> None:
     """Eski kodları siler, yeni 6 haneli kod üretip DB'ye yazar ve e-postayla yollar."""
     email = email.lower()
     await db.execute(
@@ -291,7 +295,7 @@ async def _issue_verification_code(db: AsyncSession, email: str) -> None:
     )
     await db.commit()
 
-    sent = await send_verification_code_email(email, code)
+    sent = await send_verification_code_email(email, code, lang)
     if not sent and settings.ENVIRONMENT != "production":
         # Lokal geliştirmede Resend yoksa kodu log'dan okuyabilmek için
         log.info("DEV doğrulama kodu (%s): %s", email, code)
@@ -371,7 +375,7 @@ async def resend_verification(
     if await _has_fresh_code(db, email):
         return message
 
-    await _issue_verification_code(db, email)
+    await _issue_verification_code(db, email, user.language_preference)
     return message
 
 
@@ -410,11 +414,13 @@ async def create_user(
         # kayıt (kayıt önceden ele geçirme) böylece etkisiz kalır.
         user.hashed_password = security.get_password_hash(user_in.password)
         user.full_name = user_in.full_name
+        user.language_preference = user_in.language_preference
     else:
         user = User(
             email=user_in.email,
             hashed_password=security.get_password_hash(user_in.password),
             full_name=user_in.full_name,
+            language_preference=user_in.language_preference,
         )
         db.add(user)
 
@@ -422,6 +428,6 @@ async def create_user(
         await db.commit()
     else:
         # Kullanıcı ve kod tek commit ile yazılır; kilit o ana kadar açılmaz
-        await _issue_verification_code(db, user_in.email)
+        await _issue_verification_code(db, user_in.email, user_in.language_preference)
     await db.refresh(user)
     return user

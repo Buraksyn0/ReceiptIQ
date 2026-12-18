@@ -9,11 +9,16 @@ import Colors from '../../../Constants/Colors';
 import { apiUrl } from '../../../Constants/Config';
 import CustomInput from '../../../Components/CustomInput';
 import PrimaryButton from '../../../Components/PrimaryButton';
+import { useLanguage } from '../../../Context/LanguageContext';
+import authText from '../../../Constants/AuthTranslations';
+import { tx } from '../../../i18n';
 
 // Sunucu da aynı süreyi uyguluyor (aynı adrese 60 sn içinde tekrar kod göndermez)
 const RESEND_COOLDOWN_SECONDS = 60;
 
 function VerifyEmailScreen({ navigation, route }) {
+  const { language } = useLanguage();
+  const a = authText(language);
   const email = route.params?.email ?? '';
   // Girişte "doğrulanmamış" hatası alan kullanıcı için ekran açılır açılmaz kod yollanır
   const autoSend = route.params?.autoSend ?? false;
@@ -52,7 +57,7 @@ function VerifyEmailScreen({ navigation, route }) {
 
   const handleVerify = async () => {
     if (code.trim().length !== 6) {
-      Alert.alert('Hata', '6 haneli kodu girin.');
+      Alert.alert(a.errorTitle, a.enterSixDigits);
       return;
     }
     setLoading(true);
@@ -64,14 +69,14 @@ function VerifyEmailScreen({ navigation, route }) {
       });
       const data = await res.json();
       if (res.ok) {
-        Alert.alert('E-posta Doğrulandı', 'Artık giriş yapabilirsiniz.', [
-          { text: 'Tamam', onPress: () => navigation.navigate('SignIn') },
+        Alert.alert(a.verifiedTitle, a.verifiedMsg, [
+          { text: a.ok, onPress: () => navigation.navigate('SignIn') },
         ]);
       } else {
-        Alert.alert('Hata', data.detail || 'Bir sorun oluştu.');
+        Alert.alert(a.errorTitle, tx(data.detail) || a.genericError);
       }
     } catch (e) {
-      Alert.alert('Hata', 'Bağlantı hatası. Lütfen tekrar deneyin.');
+      Alert.alert(a.errorTitle, a.connectionError);
     } finally {
       setLoading(false);
     }
@@ -82,9 +87,9 @@ function VerifyEmailScreen({ navigation, route }) {
     const ok = await requestCode();
     if (ok) {
       setSecondsLeft(RESEND_COOLDOWN_SECONDS);
-      Alert.alert('Kod Gönderildi', 'Yeni kodu e-posta adresinize gönderdik. Spam klasörünüzü de kontrol edin.');
+      Alert.alert(a.codeSentTitle, a.newCodeSentMsg);
     } else {
-      Alert.alert('Hata', 'Kod gönderilemedi. Lütfen tekrar deneyin.');
+      Alert.alert(a.errorTitle, a.codeNotSent);
     }
   };
 
@@ -104,23 +109,23 @@ function VerifyEmailScreen({ navigation, route }) {
             <View style={styles.iconCircle}>
               <Ionicons name="mail-open-outline" size={32} color={Colors.primary} />
             </View>
-            <Text style={styles.title}>E-postanı Doğrula</Text>
+            <Text style={styles.title}>{a.verifyTitle}</Text>
             <Text style={styles.subtitle}>
-              {email} adresine 6 haneli bir kod gönderdik. Spam klasörünü de kontrol et.
+              {a.verifySubtitle(email)}
             </Text>
           </View>
 
           <View style={styles.form}>
             <CustomInput
               icon="keypad-outline"
-              placeholder="6 haneli kod"
+              placeholder={a.sixDigitCode}
               value={code}
               onChangeText={setCode}
               keyboardType="number-pad"
               maxLength={6}
             />
             <PrimaryButton onPress={handleVerify} disabled={loading}>
-              {loading ? 'Doğrulanıyor...' : 'Doğrula'}
+              {loading ? a.verifying : a.verify}
             </PrimaryButton>
 
             <TouchableOpacity
@@ -130,7 +135,7 @@ function VerifyEmailScreen({ navigation, route }) {
               disabled={secondsLeft > 0}
             >
               <Text style={[styles.resendText, secondsLeft > 0 && styles.resendDisabled]}>
-                {secondsLeft > 0 ? `Kodu tekrar gönder (${secondsLeft})` : 'Kodu tekrar gönder'}
+                {secondsLeft > 0 ? a.resendCodeIn(secondsLeft) : a.resendCode}
               </Text>
             </TouchableOpacity>
           </View>

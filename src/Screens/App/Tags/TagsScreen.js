@@ -12,6 +12,7 @@ import Colors from '../../../Constants/Colors';
 import { apiUrl } from '../../../Constants/Config';
 import { s, vs, ms } from '../../../Constants/Responsive';
 import KeyboardAvoider from '../../../Components/KeyboardAvoider';
+import { useTx } from '../../../i18n';
 
 const PRESET_COLORS = [
   '#008080', '#00A878', '#3B82F6', '#8B5CF6',
@@ -20,6 +21,7 @@ const PRESET_COLORS = [
 ];
 
 export default function TagsScreen({ navigation }) {
+  const tx = useTx();
   const { userToken } = useContext(AuthContext);
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
@@ -103,12 +105,12 @@ export default function TagsScreen({ navigation }) {
 
   const deleteTag = (tag) => {
     Alert.alert(
-      'Etiketi Sil',
-      `"${tag.name}" etiketini silmek istediğinden emin misin? Bu işlem fişlerden de kaldırır.`,
+      tx('Etiketi Sil'),
+      tx('"{p0}" etiketini silmek istediğinden emin misin? Bu işlem fişlerden de kaldırır.', { p0: tag.name }),
       [
-        { text: 'İptal', style: 'cancel' },
+        { text: tx('İptal'), style: 'cancel' },
         {
-          text: 'Sil', style: 'destructive', onPress: async () => {
+          text: tx('Sil'), style: 'destructive', onPress: async () => {
             try {
               const res = await fetch(apiUrl(`/tags/${tag.id}`), {
                 method: 'DELETE',
@@ -132,8 +134,8 @@ export default function TagsScreen({ navigation }) {
           <Ionicons name="chevron-back" size={22} color={colors.textMain} />
         </TouchableOpacity>
         <View style={{ flex: 1 }}>
-          <Text style={styles.headerTitle}>Etiketlerim</Text>
-          <Text style={styles.headerSub}>Fişlerini organize et</Text>
+          <Text style={styles.headerTitle}>{tx('Etiketlerim')}</Text>
+          <Text style={styles.headerSub}>{tx('Fişlerini organize et')}</Text>
         </View>
         <TouchableOpacity style={styles.addBtn} onPress={openCreateModal}>
           <Ionicons name="add" size={22} color="#fff" />
@@ -148,12 +150,12 @@ export default function TagsScreen({ navigation }) {
       ) : tags.length === 0 ? (
         <View style={styles.center}>
           <Ionicons name="pricetags-outline" size={56} color={colors.placeholder} />
-          <Text style={styles.emptyTitle}>Henüz etiket yok</Text>
+          <Text style={styles.emptyTitle}>{tx('Henüz etiket yok')}</Text>
           <Text style={styles.emptyDesc}>
-            Fişlerini organize etmek için etiket oluştur.
+            {tx('Fişlerini organize etmek için etiket oluştur.')}
           </Text>
           <TouchableOpacity style={styles.emptyBtn} onPress={openCreateModal}>
-            <Text style={styles.emptyBtnText}>İlk Etiketi Oluştur</Text>
+            <Text style={styles.emptyBtnText}>{tx('İlk Etiketi Oluştur')}</Text>
           </TouchableOpacity>
         </View>
       ) : (
@@ -186,12 +188,12 @@ export default function TagsScreen({ navigation }) {
             <Pressable onPress={() => {}}>
               <View style={styles.modalCard}>
                 <Text style={styles.modalTitle}>
-                  {editingTag ? 'Etiketi Düzenle' : 'Yeni Etiket'}
+                  {editingTag ? tx('Etiketi Düzenle') : tx('Yeni Etiket')}
                 </Text>
 
                 <TextInput
                   style={styles.modalInput}
-                  placeholder="Etiket adı (örn: İş, Tatil, Aile)"
+                  placeholder={tx('Etiket adı (örn: İş, Tatil, Aile)')}
                   placeholderTextColor={colors.placeholder}
                   value={tagName}
                   onChangeText={setTagName}
@@ -199,7 +201,7 @@ export default function TagsScreen({ navigation }) {
                   autoFocus
                 />
 
-                <Text style={styles.colorLabel}>Renk Seç</Text>
+                <Text style={styles.colorLabel}>{tx('Renk Seç')}</Text>
                 <View style={styles.colorGrid}>
                   {PRESET_COLORS.map(color => (
                     <TouchableOpacity
@@ -223,14 +225,14 @@ export default function TagsScreen({ navigation }) {
                   <View style={[styles.previewChip, { backgroundColor: selectedColor + '20', borderColor: selectedColor + '50' }]}>
                     <View style={[styles.previewDot, { backgroundColor: selectedColor }]} />
                     <Text style={[styles.previewText, { color: selectedColor }]}>
-                      {tagName.trim() || 'Önizleme'}
+                      {tagName.trim() || tx('Önizleme')}
                     </Text>
                   </View>
                 </View>
 
                 <View style={styles.modalActions}>
                   <TouchableOpacity style={styles.cancelBtn} onPress={closeModal}>
-                    <Text style={styles.cancelText}>İptal</Text>
+                    <Text style={styles.cancelText}>{tx('İptal')}</Text>
                   </TouchableOpacity>
                   <TouchableOpacity
                     style={[styles.saveBtn, (!tagName.trim() || saving) && { opacity: 0.5 }]}
@@ -239,7 +241,7 @@ export default function TagsScreen({ navigation }) {
                   >
                     {saving
                       ? <ActivityIndicator size="small" color="#fff" />
-                      : <Text style={styles.saveText}>{editingTag ? 'Kaydet' : 'Oluştur'}</Text>
+                      : <Text style={styles.saveText}>{editingTag ? tx('Kaydet') : tx('Oluştur')}</Text>
                     }
                   </TouchableOpacity>
                 </View>

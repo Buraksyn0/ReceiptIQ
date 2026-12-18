@@ -23,6 +23,7 @@ import { apiUrl } from '../../../Constants/Config';
 import { AuthContext } from '../../../Context/AuthContext';
 import { s, vs, ms } from '../../../Constants/Responsive';
 import { useInsets } from '../../../Constants/Insets';
+import { useTx } from '../../../i18n';
 
 /**
  * ScanScreen
@@ -34,6 +35,7 @@ import { useInsets } from '../../../Constants/Insets';
  *   4. 202 yanıt + upload_id → ReviewReceipt ekranına geç
  */
 function ScanScreen() {
+  const tx = useTx();
   const navigation = useNavigation();
   const { userToken } = useContext(AuthContext);
   const [permission, requestPermission] = useCameraPermissions();
@@ -94,12 +96,12 @@ function ScanScreen() {
         goToReview(data.id);
       } else {
         Alert.alert(
-          'Yükleme başarısız',
-          data?.detail || `HTTP ${response.status}`
+          tx('Yükleme başarısız'),
+          tx(data?.detail) || `HTTP ${response.status}`
         );
       }
     } catch (e) {
-      Alert.alert('Hata', `Yükleme hatası: ${e.message}`);
+      Alert.alert(tx('Hata'), tx('Yükleme hatası: {p0}', { p0: e.message }));
     } finally {
       setBusy(false);
     }
@@ -116,7 +118,7 @@ function ScanScreen() {
       await uploadImage(photo.uri);
     } catch (e) {
       setBusy(false);
-      Alert.alert('Kamera hatası', e.message);
+      Alert.alert(tx('Kamera hatası'), e.message);
     }
   };
 
@@ -124,7 +126,7 @@ function ScanScreen() {
     try {
       const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (!perm.granted) {
-        Alert.alert('İzin gerekli', 'Galeriye erişim izni vermen gerekiyor.');
+        Alert.alert(tx('İzin gerekli'), tx('Galeriye erişim izni vermen gerekiyor.'));
         return;
       }
       const res = await ImagePicker.launchImageLibraryAsync({
@@ -137,7 +139,7 @@ function ScanScreen() {
         await uploadImage(asset.uri);
       }
     } catch (e) {
-      Alert.alert('Hata', e.message);
+      Alert.alert(tx('Hata'), e.message);
     }
   };
 
@@ -153,10 +155,19 @@ function ScanScreen() {
   if (!permission.granted) {
     return (
       <SafeAreaView style={styles.fullCenter}>
+        {/* Bu ekranda alt menü gizli; iPhone'da geri tuşu da olmadığından çıkış bu düğme */}
+        <TouchableOpacity
+          testID="scan-permission-back"
+          accessibilityLabel={tx('Geri')}
+          style={[styles.flashBtn, { position: 'absolute', top: insets.top + vs(8), left: s(16) }]}
+          onPress={() => navigation.goBack()}
+        >
+          <Ionicons name="arrow-back" size={22} color="#fff" />
+        </TouchableOpacity>
         <Ionicons name="camera-outline" size={64} color={Colors.textSecondary} />
-        <Text style={styles.permTitle}>Kamera erişimi gerekli</Text>
+        <Text style={styles.permTitle}>{tx('Kamera erişimi gerekli')}</Text>
         <Text style={styles.permText}>
-          Fişlerini tarayabilmemiz için kameraya erişim vermen gerekiyor.
+          {tx('Fişlerini tarayabilmemiz için kameraya erişim vermen gerekiyor.')}
         </Text>
         <TouchableOpacity
           style={styles.permButton}
@@ -166,7 +177,7 @@ function ScanScreen() {
           }}
         >
           <Text style={styles.permButtonText}>
-            {permission.canAskAgain ? 'İzin ver' : 'Ayarları aç'}
+            {permission.canAskAgain ? tx('İzin ver') : tx('Ayarları aç')}
           </Text>
         </TouchableOpacity>
         <TouchableOpacity
@@ -180,7 +191,7 @@ function ScanScreen() {
             style={{ marginRight: s(8) }}
           />
           <Text style={[styles.permButtonText, { color: Colors.primary }]}>
-            Galeriden seç
+            {tx('Galeriden seç')}
           </Text>
         </TouchableOpacity>
       </SafeAreaView>
@@ -208,7 +219,7 @@ function ScanScreen() {
           >
             <Ionicons name="arrow-back" size={22} color="#fff" />
           </TouchableOpacity>
-          <Text style={styles.topTitle}>Fiş Tara</Text>
+          <Text style={styles.topTitle}>{tx('Fiş Tara')}</Text>
           <TouchableOpacity
             style={styles.flashBtn}
             onPress={() => setFlashOn((v) => !v)}
@@ -226,7 +237,7 @@ function ScanScreen() {
         <View pointerEvents="none" style={styles.tipCard}>
           <Ionicons name="information-circle-outline" size={15} color="rgba(255,255,255,0.85)" style={{ marginRight: 6 }} />
           <Text style={styles.tipText}>
-            En iyi sonuç için fişi düz tutun, iyi aydınlatın ve tüm yazıların çerçevede olduğundan emin olun.
+            {tx('En iyi sonuç için fişi düz tutun, iyi aydınlatın ve tüm yazıların çerçevede olduğundan emin olun.')}
           </Text>
         </View>
         )}
@@ -272,12 +283,12 @@ function ScanScreen() {
         </View>
         <Text style={styles.controlHint}>
           {busy
-            ? 'Fişin taranıyor, lütfen bekle…'
-            : 'Fişinizi çerçeveye yerleştirin ve butona basın'}
+            ? tx('Fişin taranıyor, lütfen bekle…')
+            : tx('Fişinizi çerçeveye yerleştirin ve butona basın')}
         </Text>
         {!busy && (
           <Text style={[styles.controlHint, { marginTop: 4, opacity: 0.5 }]}>
-            Manuel giriş için sağdaki kalem ikonuna tıklayın
+            {tx('Manuel giriş için sağdaki kalem ikonuna tıklayın')}
           </Text>
         )}
       </View>

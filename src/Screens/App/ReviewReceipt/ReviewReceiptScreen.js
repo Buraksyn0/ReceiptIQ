@@ -25,8 +25,11 @@ import { apiUrl } from '../../../Constants/Config';
 import { AuthContext } from '../../../Context/AuthContext';
 import { CATEGORIES } from '../../../Constants/Categories';
 import { useCurrency } from '../../../Context/CurrencyContext';
+import { getCurrencySymbol } from '../../../Constants/Currencies';
 import { useDateFormat } from '../../../Context/DateFormatContext';
 import KeyboardAvoider from '../../../Components/KeyboardAvoider';
+import { useTx, dateLocale } from '../../../i18n';
+import { tx } from '../../../i18n';
 
 const POLL_INTERVAL_MS = 1500;
 const MAX_POLL_ATTEMPTS = 40; // 60 sn timeout
@@ -41,9 +44,10 @@ const MAX_POLL_ATTEMPTS = 40; // 60 sn timeout
  *   4. Receipt oluşur → Dashboard'a dön
  */
 function ReviewReceiptScreen({ navigation, route }) {
+  const tx = useTx();
   const { uploadId } = route.params || {};
   const { userToken } = useContext(AuthContext);
-  const { currencySymbol } = useCurrency();
+  const { currency } = useCurrency();
   const { formatDate } = useDateFormat();
 
   const [status, setStatus] = useState('pending');
@@ -59,6 +63,11 @@ function ReviewReceiptScreen({ navigation, route }) {
   const [showCatModal, setShowCatModal] = useState(false);
   const [showDatePicker, setShowDatePicker] = useState(false);
   const [textContent, setTextContent] = useState('');
+  // Fişin üzerinde okunan para birimi ve kullanıcının onu kullanıp kullanmadığı
+  const [scannedCurrency, setScannedCurrency] = useState(null);
+  const [useScanned, setUseScanned] = useState(true);
+  const receiptCurrency = scannedCurrency && useScanned ? scannedCurrency : currency;
+  const currencySymbol = getCurrencySymbol(receiptCurrency);
 
   const [saving, setSaving] = useState(false);
   const [pollAttempts, setPollAttempts] = useState(0);
@@ -66,7 +75,7 @@ function ReviewReceiptScreen({ navigation, route }) {
   /** Polling: backend OCR/parse bitene kadar */
   useEffect(() => {
     if (!uploadId) {
-      Alert.alert('Hata', 'Upload ID yok.');
+      Alert.alert(tx('Hata'), tx('Upload ID yok.'));
       navigation.goBack();
       return;
     }
@@ -82,7 +91,7 @@ function ReviewReceiptScreen({ navigation, route }) {
         const data = await r.json();
         if (!r.ok) {
           setStatus('failed');
-          setErrorMsg(data?.detail || `HTTP ${r.status}`);
+          setErrorMsg(tx(data?.detail) || `HTTP ${r.status}`);
           return;
         }
 
@@ -98,6 +107,11 @@ function ReviewReceiptScreen({ navigation, route }) {
             if (!isNaN(d.getTime())) setDate(d);
           }
           if (data.text_content) setTextContent(data.text_content);
+          if (parsed.currency) {
+            // "$" birçok ülkenin simgesi: dolar kullanan birinde kendi dolarıdır
+            const dollar = parsed.currency === 'USD' && ['CAD', 'AUD', 'MXN'].includes(currency);
+            if (!dollar) setScannedCurrency(parsed.currency);
+          }
           // ML kategori tahmini — model önerdiyse otomatik seç
           if (parsed.suggested_category) {
             const suggested = CATEGORIES.find(c => c.id === parsed.suggested_category);
@@ -107,7 +121,7 @@ function ReviewReceiptScreen({ navigation, route }) {
         }
 
         if (data.status === 'failed') {
-          setErrorMsg(data.error_message || 'OCR başarısız');
+          setErrorMsg(data.error_message || tx('OCR başarısız'));
           return;
         }
 
@@ -116,13 +130,13 @@ function ReviewReceiptScreen({ navigation, route }) {
         setPollAttempts(attempts);
         if (attempts >= MAX_POLL_ATTEMPTS) {
           setStatus('failed');
-          setErrorMsg('OCR zaman aşımına uğradı. Lütfen tekrar dene.');
+          setErrorMsg(tx('OCR zaman aşımına uğradı. Lütfen tekrar dene.'));
           return;
         }
         setTimeout(tick, POLL_INTERVAL_MS);
       } catch (e) {
         setStatus('failed');
-        setErrorMsg(`Bağlantı hatası: ${e.message}`);
+        setErrorMsg(tx('Bağlantı hatası: {p0}', { p0: e.message }));
       }
     };
     tick();
@@ -133,7 +147,7 @@ function ReviewReceiptScreen({ navigation, route }) {
 
   const handleSave = useCallback(async () => {
     if (!merchantName || !amount) {
-      Alert.alert('Eksik bilgi', 'Mağaza adı ve tutar gerekli.');
+      Alert.alert(tx('Eksik bilgi'), tx('Mağaza adı ve tutar gerekli.'));
       return;
     }
     setSaving(true);
@@ -153,6 +167,7 @@ function ReviewReceiptScreen({ navigation, route }) {
             receipt_date: toReceiptDateISO(date),
             category: selectedCat.id,
             text_content: textContent,
+            currency: receiptCurrency,
           }),
         }
       );
@@ -164,17 +179,17 @@ function ReviewReceiptScreen({ navigation, route }) {
         throw new Error(raw.slice(0, 120));
       }
       if (r.ok) {
-        Alert.alert('Kaydedildi', 'Fiş başarıyla kaydedildi.', [
+        Alert.alert(tx('Kaydedildi'), tx('Fiş başarıyla kaydedildi.'), [
           {
-            text: 'Tamam',
+            text: tx('Tamam'),
             onPress: () => navigation.dispatch(StackActions.popToTop()),
           },
         ]);
       } else {
-        Alert.alert('Hata', data?.detail || `HTTP ${r.status}`);
+        Alert.alert(tx('Hata'), tx(data?.detail) || `HTTP ${r.status}`);
       }
     } catch (e) {
-      Alert.alert('Hata', e.message);
+      Alert.alert(tx('Hata'), e.message);
     } finally {
       setSaving(false);
     }
@@ -182,12 +197,12 @@ function ReviewReceiptScreen({ navigation, route }) {
 
   const handleCancel = useCallback(() => {
     Alert.alert(
-      'Tarama iptal mi?',
-      'Yüklediğin görsel silinecek.',
+      tx('Tarama iptal mi?'),
+      tx('Yüklediğin görsel silinecek.'),
       [
-        { text: 'Vazgeç', style: 'cancel' },
+        { text: tx('Vazgeç'), style: 'cancel' },
         {
-          text: 'Sil',
+          text: tx('Sil'),
           style: 'destructive',
           onPress: async () => {
             try {
@@ -214,13 +229,13 @@ function ReviewReceiptScreen({ navigation, route }) {
     return (
       <SafeAreaView style={styles.fullCenter}>
         <ActivityIndicator size="large" color={Colors.primary} />
-        <Text style={styles.loadingTitle}>Fiş analiz ediliyor…</Text>
+        <Text style={styles.loadingTitle}>{tx('Fiş analiz ediliyor…')}</Text>
         <Text style={styles.loadingSub}>
-          {status === 'pending' ? 'Sıraya alındı' : 'OCR çalışıyor'}
+          {status === 'pending' ? tx('Sıraya alındı') : tx('OCR çalışıyor')}
           {pollAttempts > 0 ? ` · ${pollAttempts}. deneme` : ''}
         </Text>
         <TouchableOpacity style={styles.cancelLink} onPress={handleCancel}>
-          <Text style={styles.cancelLinkText}>İptal et</Text>
+          <Text style={styles.cancelLinkText}>{tx('İptal et')}</Text>
         </TouchableOpacity>
       </SafeAreaView>
     );
@@ -230,13 +245,13 @@ function ReviewReceiptScreen({ navigation, route }) {
     return (
       <SafeAreaView style={styles.fullCenter}>
         <Ionicons name="alert-circle" size={56} color="#FF5A5F" />
-        <Text style={styles.loadingTitle}>Tarama başarısız</Text>
-        <Text style={styles.loadingSub}>{errorMsg || 'Bilinmeyen hata'}</Text>
+        <Text style={styles.loadingTitle}>{tx('Tarama başarısız')}</Text>
+        <Text style={styles.loadingSub}>{errorMsg || tx('Bilinmeyen hata')}</Text>
         <TouchableOpacity
           style={styles.primaryBtn}
           onPress={() => navigation.goBack()}
         >
-          <Text style={styles.primaryBtnText}>Tekrar dene</Text>
+          <Text style={styles.primaryBtnText}>{tx('Tekrar dene')}</Text>
         </TouchableOpacity>
       </SafeAreaView>
     );
@@ -256,7 +271,7 @@ function ReviewReceiptScreen({ navigation, route }) {
           <TouchableOpacity onPress={handleCancel} style={styles.headerBtn}>
             <Ionicons name="close" size={24} color={Colors.textMain} />
           </TouchableOpacity>
-          <Text style={styles.headerTitle}>Fişi gözden geçir</Text>
+          <Text style={styles.headerTitle}>{tx('Fişi gözden geçir')}</Text>
           <View style={{ width: 40 }} />
         </View>
 
@@ -265,7 +280,7 @@ function ReviewReceiptScreen({ navigation, route }) {
           {confidence != null && confidence < 0.6 ? (
             <View style={styles.warnChip}>
               <Ionicons name="alert-circle-outline" size={16} color="#FF5A5F" />
-              <Text style={styles.warnText}>Bilgileri kontrol et</Text>
+              <Text style={styles.warnText}>{tx('Bilgileri kontrol et')}</Text>
             </View>
           ) : null}
 
@@ -283,7 +298,7 @@ function ReviewReceiptScreen({ navigation, route }) {
               <Text
                 style={[styles.typeText, type === 'expense' && styles.activeText]}
               >
-                Gider
+                {tx('Gider')}
               </Text>
             </TouchableOpacity>
             <TouchableOpacity
@@ -298,13 +313,13 @@ function ReviewReceiptScreen({ navigation, route }) {
               <Text
                 style={[styles.typeText, type === 'income' && styles.activeText]}
               >
-                Gelir
+                {tx('Gelir')}
               </Text>
             </TouchableOpacity>
           </View>
 
           <View style={styles.card}>
-            <Text style={styles.label}>KATEGORİ</Text>
+            <Text style={styles.label}>{tx('KATEGORİ')}</Text>
             <TouchableOpacity
               style={styles.catTrigger}
               onPress={() => setShowCatModal(true)}
@@ -322,12 +337,12 @@ function ReviewReceiptScreen({ navigation, route }) {
                     color={selectedCat.color}
                   />
                 </View>
-                <Text style={styles.catLabel}>{selectedCat.label}</Text>
+                <Text style={styles.catLabel}>{tx(selectedCat.label)}</Text>
               </View>
               <Ionicons name="chevron-down" size={20} color="#A0A3BD" />
             </TouchableOpacity>
 
-            <Text style={styles.label}>MAĞAZA / AÇIKLAMA</Text>
+            <Text style={styles.label}>{tx('MAĞAZA / AÇIKLAMA')}</Text>
             <View style={styles.input}>
               <Ionicons
                 name="briefcase-outline"
@@ -337,14 +352,14 @@ function ReviewReceiptScreen({ navigation, route }) {
               />
               <TextInput
                 style={styles.inputText}
-                placeholder="Migros, Starbucks..."
+                placeholder={tx('Migros, Starbucks...')}
                 placeholderTextColor="#ADB5BD"
                 value={merchantName}
                 onChangeText={setMerchantName}
               />
             </View>
 
-            <Text style={styles.label}>TUTAR ({currencySymbol})</Text>
+            <Text style={styles.label}>{tx('TUTAR (')}{currencySymbol})</Text>
             <View style={styles.input}>
               <Text style={styles.currency}>{currencySymbol}</Text>
               <TextInput
@@ -356,8 +371,19 @@ function ReviewReceiptScreen({ navigation, route }) {
                 onChangeText={setAmount}
               />
             </View>
+            {scannedCurrency && scannedCurrency !== currency ? (
+              <TouchableOpacity onPress={() => setUseScanned(v => !v)}>
+                <Text style={styles.currencyHint}>
+                  {tx('Fişte {scanned} okundu, {code} olarak kaydedilecek. {other} için dokun.', {
+                    scanned: scannedCurrency,
+                    code: receiptCurrency,
+                    other: useScanned ? currency : scannedCurrency,
+                  })}
+                </Text>
+              </TouchableOpacity>
+            ) : null}
 
-            <Text style={styles.label}>TARİH</Text>
+            <Text style={styles.label}>{tx('TARİH')}</Text>
             <TouchableOpacity
               style={styles.input}
               onPress={() => setShowDatePicker(true)}
@@ -382,7 +408,7 @@ function ReviewReceiptScreen({ navigation, route }) {
             {saving ? (
               <ActivityIndicator color="#fff" />
             ) : (
-              <Text style={styles.saveBtnText}>Kaydet</Text>
+              <Text style={styles.saveBtnText}>{tx('Kaydet')}</Text>
             )}
           </TouchableOpacity>
         </ScrollView>
@@ -397,7 +423,7 @@ function ReviewReceiptScreen({ navigation, route }) {
           <Pressable style={styles.modalOverlay} onPress={() => setShowCatModal(false)}>
             <Pressable onPress={() => {}} style={styles.bottomSheet}>
               <View style={styles.dragHandle} />
-              <Text style={styles.sheetTitle}>Kategori Seç</Text>
+              <Text style={styles.sheetTitle}>{tx('Kategori Seç')}</Text>
               <FlatList
                 data={CATEGORIES}
                 keyExtractor={(it) => it.id}
@@ -425,7 +451,7 @@ function ReviewReceiptScreen({ navigation, route }) {
                     >
                       <Ionicons name={item.icon} size={22} color={item.color} />
                     </View>
-                    <Text style={styles.gridText}>{item.label}</Text>
+                    <Text style={styles.gridText}>{tx(item.label)}</Text>
                   </TouchableOpacity>
                 )}
               />
@@ -439,7 +465,7 @@ function ReviewReceiptScreen({ navigation, route }) {
               <Pressable onPress={() => {}} style={styles.datePickerModal}>
                 <View style={styles.dpHeader}>
                   <TouchableOpacity onPress={() => setShowDatePicker(false)}>
-                    <Text style={styles.dpBtn}>Bitti</Text>
+                    <Text style={styles.dpBtn}>{tx('Bitti')}</Text>
                   </TouchableOpacity>
                 </View>
                 <DateTimePicker
@@ -447,7 +473,7 @@ function ReviewReceiptScreen({ navigation, route }) {
                   mode="date"
                   display="inline"
                   onChange={onDateChange}
-                  locale="tr-TR"
+                  locale={dateLocale()}
                 />
               </Pressable>
             </Pressable>
@@ -597,6 +623,12 @@ const styles = StyleSheet.create({
   },
   inputText: { flex: 1, paddingVertical: vs(14), fontSize: ms(15), color: Colors.textMain },
   iconSpace: { marginRight: s(10) },
+  currencyHint: {
+    fontSize: ms(13),
+    color: Colors.primary,
+    marginTop: -vs(8),
+    marginBottom: vs(18),
+  },
   currency: {
     fontSize: ms(18),
     fontWeight: '700',

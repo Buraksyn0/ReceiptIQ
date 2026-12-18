@@ -26,6 +26,7 @@ class UserBase(BaseModel):
     currency_preference: SUPPORTED_CURRENCIES = "TRY"
     date_format_preference: SUPPORTED_DATE_FORMATS = "DD/MM/YYYY"
     push_token: Optional[str] = None
+    ai_consent: Optional[bool] = None
 
 
 class UserCreate(BaseModel):
@@ -33,6 +34,8 @@ class UserCreate(BaseModel):
     password: str = Field(min_length=6)
     full_name: Optional[str] = None
     city: Optional[str] = None
+    # Uygulamada seçili dil; göndermeyen eski sürümler için Türkçe
+    language_preference: Literal["tr", "en", "de", "fr", "ru"] = "tr"
 
 
 class UserUpdate(BaseModel):
@@ -46,6 +49,7 @@ class UserUpdate(BaseModel):
     currency_preference: Optional[SUPPORTED_CURRENCIES] = None
     date_format_preference: Optional[SUPPORTED_DATE_FORMATS] = None
     password: Optional[str] = Field(default=None, min_length=6)
+    ai_consent: Optional[bool] = None
 
 
 class UserInDBBase(UserBase):

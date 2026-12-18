@@ -1,3 +1,4 @@
+import asyncio
 import logging
 import os
 import uuid
@@ -5,6 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, status, UploadFile, File
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import delete
 
+from app.services import vector_store
 from app.api import deps
 from app.core import security
 from app.core.config import settings
@@ -54,6 +56,10 @@ async def update_user_me(
 
     for field, value in update_data.items():
         setattr(current_user, field, value)
+
+    # İzin geri çekildiyse arama için tutulan kopyalar da silinir
+    if update_data.get("ai_consent") is False:
+        await asyncio.to_thread(vector_store.delete_user_receipts, current_user.id)
 
     db.add(current_user)
     await db.commit()
