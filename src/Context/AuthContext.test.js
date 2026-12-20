@@ -267,3 +267,37 @@ test('çıkış: sunucuya ulaşılamasa bile oturum kapanmalı (çıkış engell
   expect(result.current.userToken).toBe(null);
   expect(result.current.isLoading).toBe(false);
 });
+
+test('bildirimleri kapatmak: sunucu cevap vermeden anahtar hemen dönmeli, işlem sürerken ikinci dokunuş yok sayılmalı', async () => {
+  // Hata: anahtar sunucu cevabını bekleyip geç dönüyordu (yavaş internette tepkisiz görünüyordu)
+  deviceWithPermission('granted');
+  storeWith(null);
+  recordingFetch();
+  const realFetch = global.fetch;
+  let release;
+  global.fetch = jest.fn((url, options = {}) => {
+    if (options.method === 'DELETE') {
+      return new Promise((resolve) => { release = () => resolve({ ok: true, status: 204 }); });
+    }
+    return realFetch(url, options);
+  });
+  const { result } = await loggedIn();
+  await waitFor(() => expect(result.current.notificationsEnabled).toBe(true));
+
+  let pending;
+  await act(async () => { pending = result.current.setNotificationsEnabled(false); });
+
+  // sunucu henüz cevap vermedi, anahtar çoktan döndü
+  expect(result.current.notificationsEnabled).toBe(false);
+  expect(SecureStore.setItemAsync).not.toHaveBeenCalledWith('notificationsEnabled_1', 'false');
+
+  let second;
+  await act(async () => { second = await result.current.setNotificationsEnabled(true); });
+  expect(second).toEqual({ ok: true, busy: true });
+  expect(result.current.notificationsEnabled).toBe(false);
+
+  await act(async () => { release(); await pending; });
+  expect(SecureStore.setItemAsync).toHaveBeenCalledWith('notificationsEnabled_1', 'false');
+  expect(result.current.notificationsEnabled).toBe(false);
+  expect(global.fetch.mock.calls.filter(([, o]) => o?.method === 'DELETE')).toHaveLength(1);
+});

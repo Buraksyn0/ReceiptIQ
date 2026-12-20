@@ -1,4 +1,4 @@
-import React, { createContext, useState, useEffect, useCallback } from 'react';
+import React, { createContext, useState, useEffect, useCallback, useRef } from 'react';
 import * as SecureStore from 'expo-secure-store';
 import { Platform, AppState } from 'react-native';
 import * as Device from 'expo-device';
@@ -176,30 +176,44 @@ export const AuthProvider = ({ children }) => {
   };
 
   // Bildirimleri aç/kapat. Sonuç: { ok: true } ya da { ok: false, reason: 'denied' | 'error' }
+  // Anahtar yavaş internette tepkisiz kalmasın: önce ekranda döner, sunucu işi arkadan yapılır.
+  // Başarısız olursa anahtar eski haline döner ve çağıran uyarı gösterir (Karanlık Mod anahtarıyla aynı yöntem).
+  const notificationsBusy = useRef(false);
+
   const setNotificationsEnabled = useCallback(async (enabled) => {
     if (!userToken || !userId) return { ok: false, reason: 'error' };
-    if (enabled) {
-      // Açmak telefonun iznini gerektirir; izin yoksa anahtarı açmayız
-      const result = await registerPushToken(userToken, { userId, force: true });
-      if (result === 'denied' || result === 'error') return { ok: false, reason: result };
-      await SecureStore.setItemAsync(notificationsKey(userId), 'true');
-      setNotificationsEnabledState(true);
-      return { ok: true };
-    }
-    // Kapatmak: önce sunucudaki token silinir. Silinemezse anahtarı kapatmayız;
-    // yoksa ekranda "kapalı" yazarken bildirim gelmeye devam ederdi.
+    // İşlem sürerken gelen ikinci dokunuş yok sayılır; yoksa iki istek birbirini ezebilir
+    if (notificationsBusy.current) return { ok: true, busy: true };
+    notificationsBusy.current = true;
+    setNotificationsEnabledState(enabled);
+    const revert = (reason) => {
+      setNotificationsEnabledState(!enabled);
+      return { ok: false, reason };
+    };
     try {
-      const res = await fetch(apiUrl('/users/me/push-token'), {
-        method: 'DELETE',
-        headers: { Authorization: `Bearer ${userToken}` },
-      });
-      if (!res.ok) return { ok: false, reason: 'error' };
-    } catch (e) {
-      return { ok: false, reason: 'error' };
+      if (enabled) {
+        // Açmak telefonun iznini gerektirir; izin yoksa anahtar geri döner
+        const result = await registerPushToken(userToken, { userId, force: true });
+        if (result === 'denied' || result === 'error') return revert(result);
+        await SecureStore.setItemAsync(notificationsKey(userId), 'true');
+        return { ok: true };
+      }
+      // Kapatmak: sunucudaki token silinir. Silinemezse anahtar geri döner;
+      // yoksa ekranda "kapalı" yazarken bildirim gelmeye devam ederdi.
+      try {
+        const res = await fetch(apiUrl('/users/me/push-token'), {
+          method: 'DELETE',
+          headers: { Authorization: `Bearer ${userToken}` },
+        });
+        if (!res.ok) return revert('error');
+      } catch (e) {
+        return revert('error');
+      }
+      await SecureStore.setItemAsync(notificationsKey(userId), 'false');
+      return { ok: true };
+    } finally {
+      notificationsBusy.current = false;
     }
-    await SecureStore.setItemAsync(notificationsKey(userId), 'false');
-    setNotificationsEnabledState(false);
-    return { ok: true };
   }, [userToken, userId]);
 
   const logout = async () => {
