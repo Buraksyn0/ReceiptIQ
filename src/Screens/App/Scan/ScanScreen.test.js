@@ -8,6 +8,15 @@ jest.mock('../../../Context/AuthContext', () => ({
   AuthContext: require('react').createContext({}),
 }));
 
+// StatusBar'ı testte görünür kılmak için basit bir bileşenle değiştiriyoruz
+jest.mock('react-native/Libraries/Components/StatusBar/StatusBar', () => {
+  const ReactActual = require('react');
+  function StatusBar(props) {
+    return ReactActual.createElement('StatusBarMock', { testID: 'status-bar', barStyle: props.barStyle });
+  }
+  return { __esModule: true, default: StatusBar };
+});
+
 const mockRequestPermission = jest.fn();
 let mockPermission = { granted: false, canAskAgain: true };
 
@@ -35,8 +44,10 @@ jest.mock('expo-image-manipulator', () => ({
 
 const mockNavigate = jest.fn();
 const mockGoBack = jest.fn();
+let mockIsFocused = true;
 jest.mock('@react-navigation/native', () => ({
   useNavigation: () => ({ navigate: mockNavigate, goBack: mockGoBack }),
+  useIsFocused: () => mockIsFocused,
 }));
 jest.mock('@react-navigation/bottom-tabs', () => ({
   useBottomTabBarHeight: () => 0,
@@ -54,6 +65,7 @@ afterEach(() => {
   delete global.fetch;
   jest.clearAllMocks();
   mockPermission = { granted: false, canAskAgain: true };
+  mockIsFocused = true;
 });
 
 test('kamera izni yoksa ve tekrar istenebiliyorsa "İzin ver" butonu requestPermission çağırmalı', async () => {
@@ -118,4 +130,22 @@ test('galeriden seçilen görsel başarıyla yüklenince ReviewReceipt ekranına
     expect(global.fetch).toHaveBeenCalled();
   });
   expect(mockNavigate).toHaveBeenCalledWith('ReviewReceipt', { uploadId: 'upload-1' });
+});
+
+// Regresyon: alt sekmelerde Scan ekranı arkada açık kalır. Durum çubuğunu koşulsuz beyaz
+// yaparsa Ana sayfada (açık zemin) saat ve pil görünmez oluyordu.
+test('Scan ekranı odaktayken durum çubuğunu beyaz yapmalı', async () => {
+  mockPermission = { granted: true, canAskAgain: true };
+  mockIsFocused = true;
+  const { queryByTestId } = await renderScreen();
+  const bar = queryByTestId('status-bar');
+  expect(bar).not.toBeNull();
+  expect(bar.props.barStyle).toBe('light-content');
+});
+
+test('Scan ekranı başka sekmedeyken durum çubuğu ayarını bırakmalı', async () => {
+  mockPermission = { granted: true, canAskAgain: true };
+  mockIsFocused = false;
+  const { queryByTestId } = await renderScreen();
+  expect(queryByTestId('status-bar')).toBeNull();
 });

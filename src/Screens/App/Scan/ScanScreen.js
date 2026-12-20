@@ -15,7 +15,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import * as ImagePicker from 'expo-image-picker';
 import * as ImageManipulator from 'expo-image-manipulator';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useIsFocused } from '@react-navigation/native';
 import { useBottomTabBarHeight } from '@react-navigation/bottom-tabs';
 
 import Colors from '../../../Constants/Colors';
@@ -37,6 +37,9 @@ import { useTx } from '../../../i18n';
 function ScanScreen() {
   const tx = useTx();
   const navigation = useNavigation();
+  // Alt sekmelerde ekranlar kapanmaz, arkada açık kalır. Durum çubuğunu burada koşulsuz
+  // beyaz yaparsak başka sekmeye geçince de beyaz kalır (açık zeminde saat/pil görünmez).
+  const isFocused = useIsFocused();
   const { userToken } = useContext(AuthContext);
   const [permission, requestPermission] = useCameraPermissions();
   const cameraRef = useRef(null);
@@ -200,7 +203,7 @@ function ScanScreen() {
 
   return (
     <View style={styles.screen}>
-      <StatusBar barStyle="light-content" />
+      {isFocused && <StatusBar barStyle="light-content" />}
 
       <CameraView
         ref={cameraRef}
