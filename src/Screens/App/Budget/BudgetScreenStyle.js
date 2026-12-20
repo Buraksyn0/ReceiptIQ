@@ -17,9 +17,14 @@ export const styles = StyleSheet.create({
     backgroundColor: '#fff',
     padding: s(8),
     borderRadius: s(12),
+    // Sayfa zemini (#F7FAFC) ile beyaz neredeyse aynı: ince kenarlık olmadan düğme kayboluyordu
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
     elevation: 2,
     shadowColor: '#000',
-    shadowOpacity: 0.05,
+    shadowOffset: { width: 0, height: vs(2) },
+    shadowOpacity: 0.06,
+    shadowRadius: s(4),
   },
   headerTitle: { fontSize: ms(20), fontWeight: '800', color: '#1A1D1E' },
   addBtn: {
@@ -37,10 +42,14 @@ export const styles = StyleSheet.create({
     backgroundColor: '#fff',
     borderRadius: s(24),
     padding: s(24),
+    // Kartlar sayfa zeminine karışıyordu (iPhone'da elevation yok, gölge %4'tü): kenarlık + belirgin gölge
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
     elevation: 4,
-    shadowColor: '#000',
-    shadowOpacity: 0.04,
-    shadowRadius: s(15),
+    shadowColor: '#1A2B3C',
+    shadowOffset: { width: 0, height: vs(4) },
+    shadowOpacity: 0.08,
+    shadowRadius: s(12),
     marginBottom: vs(30),
   },
   cardHeader: {
@@ -55,7 +64,7 @@ export const styles = StyleSheet.create({
   summaryDesc: { fontSize: ms(14), color: '#A0A3BD', fontWeight: '500', marginBottom: vs(20) },
   progressBarBg: {
     height: vs(12),
-    backgroundColor: '#F1F2F6',
+    backgroundColor: '#E6EBF1',
     borderRadius: s(6),
     overflow: 'hidden',
     marginBottom: vs(10),
