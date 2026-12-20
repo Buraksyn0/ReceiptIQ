@@ -123,6 +123,9 @@ export default function FinancialScoreChatScreen({ navigation }) {
           contentContainerStyle={{ padding: s(16), paddingBottom: vs(12) }}
           showsVerticalScrollIndicator={false}
           onContentSizeChange={() => scrollRef.current?.scrollToEnd({ animated: true })}
+          keyboardShouldPersistTaps="handled"
+          // Klavye açıkken geri dönmenin yolu olmalı: listeyi aşağı çekince klavye iner
+          keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
         >
           {messages.map((msg) => (
             <View

@@ -137,6 +137,9 @@ function ChatScreen() {
           contentContainerStyle={styles.listContainer}
           onContentSizeChange={() => scrollRef.current?.scrollToEnd({ animated: false })}
           keyboardShouldPersistTaps="handled"
+          // Klavye açıkken geri dönmenin yolu olmalı: listeyi aşağı çekince klavye iner
+          keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
+          testID="chat-messages"
         >
           {messages.map(msg => {
             if (msg.role === 'user') {

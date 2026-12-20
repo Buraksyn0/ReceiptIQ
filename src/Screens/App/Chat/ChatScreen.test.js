@@ -104,3 +104,13 @@ test('kaynaklı yanıt geldiğinde "İLGİLİ FİŞLER" bölümü gösterilmeli'
   expect(getByText('Migros - 250 TL')).toBeTruthy();
   expect(getByText('Carrefour - 100 TL')).toBeTruthy();
 });
+
+// Regresyon: yazı kutusu çok satırlı olduğundan iPhone'da Return tuşu klavyeyi kapatmıyor ve alt
+// sekme çubuğu klavyenin arkasında kalıyordu; kullanıcı sohbetten çıkamıyordu.
+test('mesaj listesi kaydırılınca klavye kapanmalı (iPhone: interactive, Android: on-drag)', async () => {
+  const { getByTestId } = await renderScreen({
+    'GET /chat/insight': { ok: true, json: () => Promise.resolve({ message: 'Merhaba' }) },
+  });
+  const mode = getByTestId('chat-messages').props.keyboardDismissMode;
+  expect(['interactive', 'on-drag']).toContain(mode);
+});
