@@ -50,7 +50,13 @@ _RULES: dict[str, list[str]] = {
         "carrefour", "metro gross", "macro center", "hakmar",
         "onur market", "file market", "özdilek market", "kipa",
         "tansas", "groseri", "uyum market",
-        # Ürünler
+        # Mağaza adında "market" geçen her yer (ör. "Şevikoğlu Market")
+        "market", "süpermarket",
+        # Mağaza türü: "… Paz. Gıda Ltd. Şti." gibi adlar markette sık görülür
+        "gıda", "bakkal", "manav", "kasap", "şarküteri",
+        # Ürünler (sık görülen atıştırmalık/içecek ve meyve-sebze)
+        "meyve", "sebze", "kavun", "karpuz", "çikolata", "bisküvi", "cips",
+        "doritos", "ruffles", "sprite", "coca cola", "fanta",
         "ekmek", "süt", "peynir", "yoğurt", "yogurt", "tereyağ",
         "tavuk but", "kıyma", "yumurta", "makarna", "pirinç",
         "zeytinyağı", "domates", "salatalık", "soğan", "sarımsak",
@@ -117,7 +123,8 @@ _RULES: dict[str, list[str]] = {
         "laptop", "tablet", "kulaklık", "şarj", "kablo",
         "televizyon", "buzdolabı", "çamaşır makinesi",
         "koltuk", "masa", "sandalye", "yatak",
-        "fatura", "garantı", "garanti belgesi",
+        # "garanti" tek başına yok: kartlı fişlerde "Garanti BBVA" banka adı geçer
+        "fatura", "garanti belgesi",
     ],
     "education": [
         "üniversite", "universite", "okul", "dershane",
@@ -162,13 +169,48 @@ _RULES: dict[str, list[str]] = {
 }
 
 
+# Türkçe harfleri ASCII'ye indirgeriz: OCR çoğu zaman "MIGROS" (noktasız I) ya da
+# "MİGROS" (noktalı İ) üretir; Python'un "İ".lower() sonucu ise harfin üstüne ayrı
+# bir nokta ekler. İki tarafı da (metin ve anahtar kelimeler) aynı biçime getirince
+# hepsi eşleşir.
+_FOLD = str.maketrans({
+    "ı": "i", "İ": "i", "ğ": "g", "Ğ": "g", "ü": "u", "Ü": "u",
+    "ş": "s", "Ş": "s", "ö": "o", "Ö": "o", "ç": "c", "Ç": "c",
+})
+
+
+def _fold(text: str) -> str:
+    return text.translate(_FOLD).lower().replace("̇", "")
+
+
+# Uzun olsalar da başka bir kelimenin başı olan anahtar kelimeler: "taksi" kelimesi
+# her kartlı fişte yazan "TAKSİTSİZ" içinde de geçer. Bunlar tam kelime olmalı.
+_WHOLE_WORD = {"taksi"}
+
+
+def _keyword_pattern(keyword: str) -> "re.Pattern[str]":
+    """Kelimenin başı bir harfle bitişik olmamalı ("poşet" içindeki "po" sayılmaz).
+    3 harf ve altındaki kısa kelimeler ("po", "spa", "thy") ve _WHOLE_WORD içindekiler
+    tam kelime olmalı; diğer uzun kelimeler Türkçe ekler alabilsin diye sonunda
+    serbest ("eczane" → "eczanesi")."""
+    folded = _fold(keyword)
+    tail = r"(?![a-z])" if (len(folded) <= 3 or folded in _WHOLE_WORD) else ""
+    return re.compile(r"(?<![a-z])" + re.escape(folded) + tail)
+
+
+_PATTERNS: dict[str, list["re.Pattern[str]"]] = {
+    category: [_keyword_pattern(kw) for kw in keywords]
+    for category, keywords in _RULES.items()
+}
+
+
 def _keyword_classify(text: str) -> Tuple[Optional[str], float]:
     """Anahtar kelime tabanlı sınıflandırma."""
-    normalized = text.lower()
+    normalized = _fold(text)
 
     scores: dict[str, int] = {}
-    for category, keywords in _RULES.items():
-        count = sum(1 for kw in keywords if kw in normalized)
+    for category, patterns in _PATTERNS.items():
+        count = sum(1 for p in patterns if p.search(normalized))
         if count > 0:
             scores[category] = count
 
