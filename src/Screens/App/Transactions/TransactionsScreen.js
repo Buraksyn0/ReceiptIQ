@@ -2,9 +2,9 @@ import React, { useState, useCallback, useContext, useMemo, useRef, useEffect } 
 import {
   View, Text, StyleSheet, FlatList,
   ActivityIndicator, TouchableOpacity, Modal, Pressable,
-  Platform, ScrollView, Alert, TextInput, Image,
+  Platform, ScrollView, Alert, TextInput, Image, StatusBar,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { s, vs, ms } from '../../../Constants/Responsive';
 import { Ionicons } from '@expo/vector-icons';
 import { Swipeable } from 'react-native-gesture-handler';
@@ -21,6 +21,12 @@ import { useTx } from '../../../i18n';
 
 function TransactionsScreen({ navigation }) {
   const tx = useTx();
+  // Tam ekran fiş görüntüleyici bir Modal içinde açılıyor; iOS'ta Modal'ın içindeki
+  // SafeAreaView üst boşluğu 0 hesaplıyor ve çarpı durum çubuğunun üstüne biniyordu.
+  // Boşluğu burada, Modal'ın dışından alıyoruz.
+  const insets = useSafeAreaInsets();
+  const viewerTopInset = Platform.OS === 'ios' ? insets.top : 0;
+  const viewerBottomInset = Platform.OS === 'ios' ? insets.bottom : 0;
   const { userToken } = useContext(AuthContext);
   const { currencySymbol, convertAmount } = useCurrency();
   const { formatDate } = useDateFormat();
@@ -531,7 +537,12 @@ function TransactionsScreen({ navigation }) {
                         onRequestClose={() => setShowPhotoViewer(false)}
                       >
                         <View style={styles.photoViewerContainer}>
-                          <SafeAreaView style={styles.photoViewerTopBar}>
+                          {/* Siyah zeminde saat/pil görünsün; görüntüleyici kapanınca eski stil geri gelir */}
+                          <StatusBar barStyle="light-content" />
+                          <View
+                            testID="photo-viewer-top-bar"
+                            style={[styles.photoViewerTopBar, { paddingTop: viewerTopInset + vs(10) }]}
+                          >
                             <TouchableOpacity
                               style={styles.photoViewerCloseBtn}
                               onPress={() => setShowPhotoViewer(false)}
@@ -542,7 +553,7 @@ function TransactionsScreen({ navigation }) {
                               {detailItem?.merchant_name || tx('Fiş Fotoğrafı')}
                             </Text>
                             <View style={{ width: s(44) }} />
-                          </SafeAreaView>
+                          </View>
                           <ScrollView
                             style={{ flex: 1 }}
                             contentContainerStyle={styles.photoViewerContent}
@@ -559,9 +570,9 @@ function TransactionsScreen({ navigation }) {
                               resizeMode="contain"
                             />
                           </ScrollView>
-                          <SafeAreaView style={styles.photoViewerBottomBar}>
+                          <View style={[styles.photoViewerBottomBar, { paddingBottom: viewerBottomInset + vs(12) }]}>
                             <Text style={styles.photoViewerHint}>{tx('Yakınlaştırmak için iki parmakla sürükle')}</Text>
-                          </SafeAreaView>
+                          </View>
                         </View>
                       </Modal>
                     </View>

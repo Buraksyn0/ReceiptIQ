@@ -1,5 +1,7 @@
 import React from 'react';
+import { StyleSheet } from 'react-native';
 import { render, fireEvent, waitFor } from '@testing-library/react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 import TransactionsScreen from './TransactionsScreen';
 import { AuthContext } from '../../../Context/AuthContext';
 
@@ -34,13 +36,18 @@ function mockFetchByUrl(handlers) {
   });
 }
 
+// iPhone benzeri çentikli bir cihaz: üstte 59, altta 34 güvenli alan
+const INSETS = { top: 59, bottom: 34, left: 0, right: 0 };
+
 async function renderScreen(fetchHandlers) {
   global.fetch = mockFetchByUrl(fetchHandlers);
   const navigation = { goBack: jest.fn(), navigate: jest.fn() };
   const rendered = await render(
-    <AuthContext.Provider value={{ userToken: 'sahte-token' }}>
-      <TransactionsScreen navigation={navigation} />
-    </AuthContext.Provider>
+    <SafeAreaProvider initialMetrics={{ frame: { x: 0, y: 0, width: 390, height: 844 }, insets: INSETS }}>
+      <AuthContext.Provider value={{ userToken: 'sahte-token' }}>
+        <TransactionsScreen navigation={navigation} />
+      </AuthContext.Provider>
+    </SafeAreaProvider>
   );
   return { navigation, ...rendered };
 }
@@ -90,4 +97,22 @@ test('eşleşme bulunamazsa boş sonuç mesajı gösterilmeli', async () => {
   await waitFor(() => {
     expect(getByText('Bu kritere uygun işlem bulunamadı.')).toBeTruthy();
   });
+});
+
+test('tam ekran fiş görüntüleyicide üst çubuk durum çubuğunun altında başlamalı', async () => {
+  // Hata: Modal içindeki SafeAreaView iOS'ta üst boşluğu 0 hesaplıyor, çarpı ve başlık
+  // saat/pil yazısının üstüne biniyordu.
+  const withPhoto = { ...TRANSACTIONS[0], id: '3', merchant_name: 'Fotoğraflı Market', has_photo: true };
+  const { getByText, getByTestId } = await renderScreen({
+    '/receipts/': { ok: true, json: () => Promise.resolve([withPhoto]) },
+    '/tags/': { ok: true, json: () => Promise.resolve([]) },
+  });
+
+  await waitFor(() => expect(getByText('Fotoğraflı Market')).toBeTruthy());
+  await fireEvent.press(getByText('Fotoğraflı Market'));      // satıra dokun → detay açılır
+  await fireEvent.press(await waitFor(() => getByText('Büyütmek için dokun')));
+
+  const topBar = await waitFor(() => getByTestId('photo-viewer-top-bar'));
+  const { paddingTop } = StyleSheet.flatten(topBar.props.style);
+  expect(paddingTop).toBeGreaterThanOrEqual(INSETS.top);
 });
