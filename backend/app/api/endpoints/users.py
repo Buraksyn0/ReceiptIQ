@@ -141,3 +141,17 @@ async def save_push_token(
         db.add(current_user)
         await db.commit()
     return None
+
+
+@router.delete("/me/push-token", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_push_token(
+    db: AsyncSession = Depends(deps.get_db),
+    current_user: User = Depends(deps.get_current_user),
+) -> None:
+    """Bildirimleri kapat: token silinince sunucu bu kullanıcıya hiç push göndermez
+    (send_push ve zamanlayıcı token'ı olmayanı atlar). Kapalıyken tekrar silmek sorun değildir."""
+    if current_user.push_token is not None:
+        current_user.push_token = None
+        db.add(current_user)
+        await db.commit()
+    return None
