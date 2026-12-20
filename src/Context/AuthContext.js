@@ -1,15 +1,43 @@
 import React, { createContext, useState, useEffect, useCallback } from 'react';
 import * as SecureStore from 'expo-secure-store';
-import { Platform } from 'react-native';
+import { Platform, AppState } from 'react-native';
 import * as Device from 'expo-device';
 import * as Notifications from 'expo-notifications';
 import Constants from 'expo-constants';
 import { apiUrl } from '../Constants/Config';
 
-// Push token'ı al ve backend'e kaydet
-async function registerPushToken(userToken) {
+// Kullanıcı Ayarlar'dan bildirimi kapattıysa 'false' yazılır. Hiç dokunulmadıysa bildirim açıktır.
+// Tercih KULLANICIYA bağlıdır: aynı telefonda başka biri giriş yapınca onun tercihi geçerli olur.
+// (SecureStore anahtarlarında ':' kullanılamaz; harf, rakam, '.', '-', '_' olabilir.)
+const notificationsKey = (userId) => `notificationsEnabled_${userId}`;
+
+async function readNotificationsPreference(userId) {
+  if (!userId) return true;
   try {
-    if (!Device.isDevice) return; // Simülatörde çalışmaz
+    return (await SecureStore.getItemAsync(notificationsKey(userId))) !== 'false';
+  } catch (e) {
+    return true;
+  }
+}
+
+// Telefonun kendi bildirim izni verilmiş mi? (Simülatörde bildirim yok; anahtar yine de denenebilsin.)
+async function readSystemPermissionGranted() {
+  if (!Device.isDevice) return true;
+  try {
+    const perm = await Notifications.getPermissionsAsync();
+    return perm?.status === 'granted';
+  } catch (e) {
+    return false;
+  }
+}
+
+// Push token'ı al ve backend'e kaydet.
+// Sonuç: 'registered' | 'off' (kullanıcı kapatmış) | 'unsupported' (simülatör) | 'denied' (izin yok) | 'error'
+// force: kullanıcı anahtarı bilerek AÇIYOR; kayıtlı "kapalı" tercihini yok say.
+async function registerPushToken(userToken, { userId, force = false } = {}) {
+  try {
+    if (!force && !(await readNotificationsPreference(userId))) return 'off';
+    if (!Device.isDevice) return 'unsupported'; // Simülatörde çalışmaz
 
     const { status: existingStatus } = await Notifications.getPermissionsAsync();
     let finalStatus = existingStatus;
@@ -17,7 +45,7 @@ async function registerPushToken(userToken) {
       const { status } = await Notifications.requestPermissionsAsync();
       finalStatus = status;
     }
-    if (finalStatus !== 'granted') return;
+    if (finalStatus !== 'granted') return 'denied';
 
     if (Platform.OS === 'android') {
       await Notifications.setNotificationChannelAsync('default', {
@@ -34,7 +62,7 @@ async function registerPushToken(userToken) {
     const pushTokenData = await Notifications.getExpoPushTokenAsync({ projectId });
     const pushToken = pushTokenData.data;
 
-    await fetch(apiUrl('/users/me/push-token'), {
+    const res = await fetch(apiUrl('/users/me/push-token'), {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -42,8 +70,10 @@ async function registerPushToken(userToken) {
       },
       body: JSON.stringify({ push_token: pushToken }),
     });
+    return res?.ok === false ? 'error' : 'registered';
   } catch (e) {
     console.log('Push token hatası:', e?.message);
+    return 'error';
   }
 }
 
@@ -53,6 +83,25 @@ export const AuthProvider = ({ children }) => {
   const [isLoading, setIsLoading] = useState(true);
   const [userToken, setUserToken] = useState(null);
   const [user, setUser] = useState(null);
+  // Ayarlar'daki "Bildirimler" anahtarının durumu: tercih açık VE telefonun izni var
+  const [notificationsEnabled, setNotificationsEnabledState] = useState(true);
+
+  const userId = user?.id;
+
+  const refreshNotificationsState = useCallback(async () => {
+    const preferred = await readNotificationsPreference(userId);
+    const granted = preferred ? await readSystemPermissionGranted() : false;
+    setNotificationsEnabledState(preferred && granted);
+  }, [userId]);
+
+  useEffect(() => {
+    refreshNotificationsState();
+    // Kullanıcı iPhone Ayarlar'ından izni değiştirip uygulamaya dönünce anahtar doğru görünsün
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') refreshNotificationsState();
+    });
+    return () => sub.remove();
+  }, [refreshNotificationsState]);
 
   // Token ile /users/me'yi çek
   const fetchUser = useCallback(async (token) => {
@@ -96,9 +145,9 @@ export const AuthProvider = ({ children }) => {
       const token = await SecureStore.getItemAsync('userToken');
       if (token) {
         setUserToken(token);
-        await fetchUser(token);
+        const me = await fetchUser(token);
         // Push token'ı tazele — uygulama yeniden açıldığında da güncel kalsın
-        registerPushToken(token);
+        registerPushToken(token, { userId: me?.id });
       }
     } catch (e) {
       console.log('AuthContext kasa okuma hata:', e?.message);
@@ -116,9 +165,9 @@ export const AuthProvider = ({ children }) => {
     try {
       await SecureStore.setItemAsync('userToken', token);
       setUserToken(token);
-      await fetchUser(token);
+      const me = await fetchUser(token);
       // Push token'ı arka planda al ve kaydet (hata olsa bile devam et)
-      registerPushToken(token);
+      registerPushToken(token, { userId: me?.id });
     } catch (e) {
       console.log('AuthContext login hata:', e?.message);
     } finally {
@@ -126,8 +175,52 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
+  // Bildirimleri aç/kapat. Sonuç: { ok: true } ya da { ok: false, reason: 'denied' | 'error' }
+  const setNotificationsEnabled = useCallback(async (enabled) => {
+    if (!userToken || !userId) return { ok: false, reason: 'error' };
+    if (enabled) {
+      // Açmak telefonun iznini gerektirir; izin yoksa anahtarı açmayız
+      const result = await registerPushToken(userToken, { userId, force: true });
+      if (result === 'denied' || result === 'error') return { ok: false, reason: result };
+      await SecureStore.setItemAsync(notificationsKey(userId), 'true');
+      setNotificationsEnabledState(true);
+      return { ok: true };
+    }
+    // Kapatmak: önce sunucudaki token silinir. Silinemezse anahtarı kapatmayız;
+    // yoksa ekranda "kapalı" yazarken bildirim gelmeye devam ederdi.
+    try {
+      const res = await fetch(apiUrl('/users/me/push-token'), {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${userToken}` },
+      });
+      if (!res.ok) return { ok: false, reason: 'error' };
+    } catch (e) {
+      return { ok: false, reason: 'error' };
+    }
+    await SecureStore.setItemAsync(notificationsKey(userId), 'false');
+    setNotificationsEnabledState(false);
+    return { ok: true };
+  }, [userToken, userId]);
+
   const logout = async () => {
     setIsLoading(true);
+    // Çıkış yapan cihaza bildirim gitmesin: sunucudaki bildirim kimliğini sil. Oturum henüz açıkken
+    // yapılmalı. Başarısız olsa ya da yavaş kalsa da çıkışı engellemez (en çok 4 sn beklenir).
+    if (userToken) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 4000);
+      try {
+        await fetch(apiUrl('/users/me/push-token'), {
+          method: 'DELETE',
+          headers: { Authorization: `Bearer ${userToken}` },
+          signal: controller.signal,
+        });
+      } catch (e) {
+        console.log('Çıkışta push token silinemedi:', e?.message);
+      } finally {
+        clearTimeout(timer);
+      }
+    }
     try {
       await SecureStore.deleteItemAsync('userToken');
     } catch (e) {
@@ -141,7 +234,10 @@ export const AuthProvider = ({ children }) => {
 
   return (
     <AuthContext.Provider
-      value={{ login, logout, refreshUser, updateUser, userToken, user, isLoading }}
+      value={{
+        login, logout, refreshUser, updateUser, userToken, user, isLoading,
+        notificationsEnabled, setNotificationsEnabled,
+      }}
     >
       {children}
     </AuthContext.Provider>

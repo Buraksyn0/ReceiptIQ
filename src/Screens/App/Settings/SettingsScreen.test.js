@@ -1,5 +1,5 @@
 import React from 'react';
-import { Alert } from 'react-native';
+import { Alert, Linking } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { render, fireEvent, waitFor } from '@testing-library/react-native';
 import SettingsScreen from './SettingsScreen';
@@ -49,17 +49,21 @@ const USER = {
   created_at: '2026-01-15T00:00:00.000Z',
 };
 
-async function renderScreen({ user = USER, logout = jest.fn(), refreshUser = jest.fn(), updateUser = jest.fn(), fetchImpl } = {}) {
+async function renderScreen({
+  user = USER, logout = jest.fn(), refreshUser = jest.fn(), updateUser = jest.fn(), fetchImpl,
+  notificationsEnabled = true,
+  setNotificationsEnabled = jest.fn(() => Promise.resolve({ ok: true })),
+} = {}) {
   global.fetch = fetchImpl || jest.fn(() => Promise.resolve({ ok: true, json: () => Promise.resolve({}) }));
   const navigation = { navigate: jest.fn() };
   const rendered = await render(
     <SafeAreaProvider initialMetrics={{ frame: { x: 0, y: 0, width: 0, height: 0 }, insets }}>
-      <AuthContext.Provider value={{ user, userToken: 'sahte-token', logout, refreshUser, updateUser }}>
+      <AuthContext.Provider value={{ user, userToken: 'sahte-token', logout, refreshUser, updateUser, notificationsEnabled, setNotificationsEnabled }}>
         <SettingsScreen navigation={navigation} />
       </AuthContext.Provider>
     </SafeAreaProvider>
   );
-  return { navigation, logout, refreshUser, updateUser, ...rendered };
+  return { navigation, logout, refreshUser, updateUser, setNotificationsEnabled, ...rendered };
 }
 
 afterEach(() => {
@@ -210,15 +214,53 @@ test('karanlık mod: sunucu hata verirse değişiklik geri alınmalı ve uyarı 
   expect(Alert.alert).toHaveBeenCalled();
 });
 
-test('bildirimler: satıra her dokunuşta anahtar tam bir kez dönmeli', async () => {
-  const { getByRole } = await renderScreen();
-  const notificationRow = () => getByRole('switch', { name: /Bildirimler/ });
+test('bildirimler: açıkken dokununca bildirimleri kapatmayı istemeli (tam bir kez)', async () => {
+  const { getByRole, setNotificationsEnabled } = await renderScreen({ notificationsEnabled: true });
+  const row = getByRole('switch', { name: /Bildirimler/ });
 
-  expect(notificationRow()).toBeChecked();
-  await fireEvent.press(notificationRow());
-  expect(notificationRow()).not.toBeChecked();
-  await fireEvent.press(notificationRow());
-  expect(notificationRow()).toBeChecked();
+  expect(row).toBeChecked();
+  await fireEvent.press(row);
+  expect(setNotificationsEnabled).toHaveBeenCalledTimes(1);
+  expect(setNotificationsEnabled).toHaveBeenCalledWith(false);
+});
+
+test('bildirimler: kapalıyken anahtar kapalı görünmeli ve dokununca açmayı istemeli', async () => {
+  const { getByRole, setNotificationsEnabled } = await renderScreen({ notificationsEnabled: false });
+  const row = getByRole('switch', { name: /Bildirimler/ });
+
+  expect(row).not.toBeChecked();
+  await fireEvent.press(row);
+  expect(setNotificationsEnabled).toHaveBeenCalledWith(true);
+});
+
+test('bildirimler: telefonun izni kapalıysa uyarı çıkıp Ayarlar açılabilmeli', async () => {
+  const alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  const openSettings = jest.spyOn(Linking, 'openSettings').mockImplementation(() => Promise.resolve());
+  const { getByRole } = await renderScreen({
+    notificationsEnabled: false,
+    setNotificationsEnabled: jest.fn(() => Promise.resolve({ ok: false, reason: 'denied' })),
+  });
+
+  await fireEvent.press(getByRole('switch', { name: /Bildirimler/ }));
+
+  await waitFor(() => expect(alertSpy).toHaveBeenCalled());
+  const [title, , buttons] = alertSpy.mock.calls[0];
+  expect(title).toBe('Bildirim izni kapalı');
+  buttons.find((b) => b.text === 'Ayarları aç').onPress();
+  expect(openSettings).toHaveBeenCalledTimes(1);
+});
+
+test('bildirimler: sunucuya ulaşılamazsa hata uyarısı gösterilmeli', async () => {
+  const alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  const { getByRole } = await renderScreen({
+    notificationsEnabled: true,
+    setNotificationsEnabled: jest.fn(() => Promise.resolve({ ok: false, reason: 'error' })),
+  });
+
+  await fireEvent.press(getByRole('switch', { name: /Bildirimler/ }));
+
+  await waitFor(() => expect(alertSpy).toHaveBeenCalled());
+  expect(alertSpy.mock.calls[0][0]).toBe('Hata');
 });
 
 test('profil fotoğrafı açılamazsa boş daire yerine kişi simgesi gösterilmeli', async () => {

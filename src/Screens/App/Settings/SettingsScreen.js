@@ -46,7 +46,9 @@ function SettingItem({ icon, label, color, onPress, isToggle, value, onToggle, s
           <Switch
             trackColor={{ false: '#767577', true: color }}
             thumbColor={value ? '#fff' : '#f4f3f4'}
-            ios_backgroundColor="#3e3e3e"
+            // iPhone'da kapalı anahtarın izi bu renkle çiziliyor; koyu gri (#3e3e3e) "tam kapanmamış"
+            // gibi görünüyor ve açıkken de turuncu izin kenarına siyah çerçeve gibi sızıyordu.
+            ios_backgroundColor="#A0AEC0"
             value={value}
           />
         </View>
@@ -754,7 +756,9 @@ function ChangePasswordModal({ visible, onClose, userEmail, userToken, t, colors
 function SettingsScreen({ navigation }) {
   const tx = useTx();
   const tabBarPadding = useTabBarPadding();
-  const { user, userToken, logout, refreshUser, updateUser } = useContext(AuthContext);
+  const {
+    user, userToken, logout, refreshUser, updateUser, notificationsEnabled, setNotificationsEnabled,
+  } = useContext(AuthContext);
   const { isDarkMode, colors } = useTheme();
   const { t, language } = useLanguage();
   const { currency, currencySymbol } = useCurrency();
@@ -762,7 +766,6 @@ function SettingsScreen({ navigation }) {
   const { dateFormat, setDateFormat } = useDateFormat();
   const styles = useMemo(() => createStyles(colors), [colors]);
 
-  const [isNotifications, setIsNotifications] = useState(true);
   // Sunucudaki fotoğraf dosyası yoksa boş daire yerine kişi simgesi gösterilir
   const [avatarFailed, setAvatarFailed] = useState(false);
   useEffect(() => {
@@ -776,6 +779,27 @@ function SettingsScreen({ navigation }) {
 
   const showComingSoon = (feature) => {
     Alert.alert(t.comingSoon, t.comingSoonMsg(feature));
+  };
+
+  // Bildirim anahtarı: gerçekten token'ı kaydeder/siler. Sonuç ekranda doğru görünür.
+  const handleNotificationsToggle = async () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    const result = await setNotificationsEnabled?.(!notificationsEnabled);
+    if (!result || result.ok) return;
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+    if (result.reason === 'denied') {
+      // Telefonun bildirim izni kapalı: uygulama içinden açılamaz, Ayarlar'a yönlendir
+      Alert.alert(
+        tx('Bildirim izni kapalı'),
+        tx("Bildirimleri açmak için telefonun Ayarlar bölümünden ReceiptIQ'ya bildirim izni vermelisin."),
+        [
+          { text: tx('Vazgeç'), style: 'cancel' },
+          { text: tx('Ayarları aç'), onPress: () => Linking.openSettings() },
+        ]
+      );
+    } else {
+      Alert.alert(tx('Hata'), tx('Bildirim ayarı değiştirilemedi. İnternet bağlantını kontrol edip tekrar dene.'));
+    }
   };
 
   const handleThemeToggle = async () => {
@@ -1008,8 +1032,8 @@ function SettingsScreen({ navigation }) {
           label={t.notifications}
           color="#FFA726"
           isToggle
-          value={isNotifications}
-          onToggle={() => setIsNotifications(!isNotifications)}
+          value={!!notificationsEnabled}
+          onToggle={handleNotificationsToggle}
           styles={styles}
           colors={colors}
         />
