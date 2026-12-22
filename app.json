@@ -35,7 +35,7 @@
       "package": "com.buraksayan.receiptiq",
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#FFFFFF"
+        "backgroundColor": "#00665E"
       },
       "edgeToEdgeEnabled": true,
       "permissions": [
