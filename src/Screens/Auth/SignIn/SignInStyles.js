@@ -16,9 +16,9 @@ export default StyleSheet.create({
     alignItems: 'center',
     marginBottom: vs(40),
   },
-  logoIcon: {
-    backgroundColor: 'rgba(41, 121, 255, 0.1)',
-    padding: s(12),
+  logo: {
+    width: s(72),
+    height: s(72),
     borderRadius: s(16),
     marginBottom: vs(16),
   },

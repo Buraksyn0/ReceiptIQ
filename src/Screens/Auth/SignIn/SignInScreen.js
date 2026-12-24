@@ -1,7 +1,6 @@
 import React, { useState, useContext } from 'react'; 
-import { View, Text, TouchableOpacity, KeyboardAvoidingView, Platform, TouchableWithoutFeedback, Keyboard } from 'react-native';
+import { View, Text, Image, TouchableOpacity, KeyboardAvoidingView, Platform, TouchableWithoutFeedback, Keyboard } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
 import Colors from '../../../Constants/Colors';
 import { apiUrl } from '../../../Constants/Config';
 import CustomInput from '../../../Components/CustomInput';
@@ -74,9 +73,7 @@ function SignInScreen({ navigation, route }) {
           style={styles.container}
         >
           <View style={styles.headerContainer}>
-            <View style={styles.logoIcon}>
-              <Ionicons name="receipt-outline" size={32} color={Colors.primary} />
-            </View>
+            <Image source={require('../../../../assets/icon.png')} style={styles.logo} />
             <Text style={styles.appName}>ReceiptIQ</Text>
             <Text style={styles.welcomeText}>{welcome}</Text>
             <Text style={styles.subText}>{a.signInSubtitle}</Text>
